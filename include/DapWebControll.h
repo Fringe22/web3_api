@@ -2,19 +2,12 @@
 #define DAPWEBCONTROLL_H
 
 #include <QObject>
-#include <QProcess>
-#include <QRegularExpression>
-#include <QJsonArray>
-#include <QDateTime>
-
-#include <QTextStream>
-#include <QString>
 #include <QRandomGenerator>
-#include <dap_hash.h>
-#include <QFile>
-
 #include <QMetaEnum>
 #include <QMetaObject>
+#include <QUrlQuery>
+
+#include <dap_hash.h>
 
 #include "DapWebServerController.h"
 #include "DapCommandController.h"

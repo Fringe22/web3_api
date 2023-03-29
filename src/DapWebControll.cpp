@@ -44,20 +44,23 @@ QString DapWebControll::getNewId()
 
 void DapWebControll::clientRequest(QString req, int idUser)
 {
+    QString url_string = req.split("/?")[1].split(" HTTP")[0];
+
+    QUrlQuery query(url_string);
+
+    QString method = query.queryItemValue("method");
+
     QStringList list = req.split("\n", QString::SkipEmptyParts);
-    QRegularExpression regex(R"(method=([a-zA-Z]+))");
-    QRegularExpressionMatch match = regex.match(list.at(0));
 
     QJsonDocument doc;
 
-    if (!match.hasMatch()){
+    if (method.isEmpty()){
         qWarning() << "Can't parse request" << list.at(0);
         doc = _cmdController->processingResult("bad", "Can't parse request");
     }else{
-        QString cmd = match.captured(1);
-        qDebug()<<"request = " << cmd;
+        qDebug()<<"request = " << method;
 
-        if(cmd == "Connect"){
+        if(method == "Connect"){
             if(s_connectFrontendStatus){
                 QRegularExpression regex(R"(Origin: ([a-zA-Z\:\/\-\.]+))");
                 QRegularExpressionMatch match = regex.match(req);
@@ -69,126 +72,63 @@ void DapWebControll::clientRequest(QString req, int idUser)
             }
         }else{
 
-            QRegularExpression regex(R"(&([a-zA-Z_\-]+)=([a-zA-Z0-9_\-]+))");
-            QRegularExpressionMatchIterator matchIt = regex.globalMatch(list.at(0));
             QString walletName, net, addr, value, tokenName, id, hashTx, certType,
                     certName, timeStaking, reinvest, stakeNoBaseFlag = "", srv_uid, unit,
                     categoryCert, direction, price_min, price_max, expires, ext, region, continent,
                     chain;
 
-            while(matchIt.hasNext())
-            {
-                QRegularExpressionMatch match = matchIt.next();
-                if(match.captured(1) == "id")
-                    id = match.captured(2);
-                else if(match.captured(1) == "walletName" || match.captured(1) == "nameWallet" )
-                    walletName = match.captured(2);
-                else if(match.captured(1) == "toAddr" || match.captured(1) == "addr")
-                    addr = match.captured(2);
-                else if(match.captured(1) == "tokenName")
-                    tokenName = match.captured(2);
-                else if(match.captured(1) == "value")
-                    value = match.captured(2);
-                else if(match.captured(1) == "net")
-                    net = match.captured(2);
-                else if(match.captured(1) == "hashTx")
-                    hashTx = match.captured(2);
-                else if(match.captured(1) == "certName")
-                    certName = match.captured(2);
-                else if(match.captured(1) == "timeStaking")
-                    timeStaking = match.captured(2);
-                else if(match.captured(1) == "certType")
-                    certType = match.captured(2);
-                else if(match.captured(1) == "reinvest")
-                    reinvest = match.captured(2);
-                else if(match.captured(1) == "unit")
-                    unit = match.captured(2);
-                else if(match.captured(1) == "srv_uid")
-                    srv_uid = match.captured(2);
-                else if(match.captured(1) == "direction")
-                    direction = match.captured(2);
-                else if(match.captured(1) == "price_min")
-                    price_min = match.captured(2);
-                else if(match.captured(1) == "price_max")
-                    price_max = match.captured(2);
-                else if(match.captured(1) == "-no_base_tx")
-                    stakeNoBaseFlag = "-no_base_tx";
-                else if(match.captured(1) == "categoryCert")
-                    categoryCert = match.captured(2);
-                else if(match.captured(1) == "expires")
-                    expires = match.captured(2);
-                else if(match.captured(1) == "ext")
-                    ext = match.captured(2);
-                else if(match.captured(1) == "region")
-                    region = match.captured(2);
-                else if(match.captured(1) == "continent")
-                    continent = match.captured(2);
-                else if(match.captured(1) == "chain")
-                    chain = match.captured(2);
-            }
+            id              = query.queryItemValue("id");
+
+            walletName      = query.queryItemValue("walletName").isEmpty() ? query.queryItemValue("nameWallet")
+                                                                      : query.queryItemValue("walletName");
+            addr            = query.queryItemValue("toAddr").isEmpty() ? query.queryItemValue("addr")
+                                                            : query.queryItemValue("toAddr");
+            net             = query.queryItemValue("net");
+            value           = query.queryItemValue("value");
+            tokenName       = query.queryItemValue("tokenName");
+            hashTx          = query.queryItemValue("hashTx");
+            certType        = query.queryItemValue("certType");
+            certName        = query.queryItemValue("certName");
+            timeStaking     = query.queryItemValue("timeStaking");
+            reinvest        = query.queryItemValue("reinvest");
+            stakeNoBaseFlag = query.queryItemValue("-no_base_tx");
+            srv_uid         = query.queryItemValue("srv_uid");
+            unit            = query.queryItemValue("unit");
+            categoryCert    = query.queryItemValue("categoryCert");
+            direction       = query.queryItemValue("direction");
+            price_min       = query.queryItemValue("price_min");
+            price_max       = query.queryItemValue("price_max");
+            expires         = query.queryItemValue("expires");
+            ext             = query.queryItemValue("ext");
+            region          = query.queryItemValue("region");
+            continent       = query.queryItemValue("continent");
+            chain           = query.queryItemValue("chain");
+
             if(!s_id.isEmpty() && (s_id.indexOf(id) != -1)){
 
-                switch (MetaEnum.keyToValue(cmd.toUtf8())) {
-                case GetNetworks:
-                    doc = _cmdController->getNetworks();
-                    break;
-                case GetWallets:
-                    doc = _cmdController->getWallets();
-                    break;
-                case GetDataWallet:
-                    doc = _cmdController->getDataWallets(walletName);
-                    break;
-                case SendTransaction:
-                    doc = _cmdController->sendTransaction(walletName, addr, value, tokenName, net);
-                    break;
-                case GetTransactions:
-                    doc = _cmdController->getTransactions(addr, net);
-                    break;
-                case TxCreateJson:
-                    doc = _cmdController->sendJsonTransaction(list);
-                    break;
-                case GetLedgerTxHash:
-                    doc = _cmdController->getLedgetTxHash(hashTx, net);
-                    break;
-                case GetLedgerTxListAll:
-                    doc = _cmdController->getLedgetTxListAll(net);
-                    break;
-                case GetCertificates:
-                    doc = _cmdController->getCertificates(categoryCert);
-                    break;
-                case CreateCertificate:
-                    doc = _cmdController->createCertificate(certType, certName,categoryCert);
-                    break;
-                case StakeLockTake:
-                    doc = _cmdController->stakeLockTake(walletName, net, hashTx);
-                    break;
-                case StakeLockHold:
-                    doc = _cmdController->stakeLockHold(tokenName, walletName, timeStaking, net, value, reinvest, stakeNoBaseFlag);
-                    break;
-                case GetMempoolList:
-                    doc = _cmdController->getMempoolList(net, addr, chain);
-                    break;
-                case GetMempoolTxHash:
-                    doc = _cmdController->getMempoolTxHash(net, hashTx); //need datum hash
-                    break;
-                case CondTxCreate:
-                    doc = _cmdController->createCondTx(net, tokenName, walletName, certName, value, unit, srv_uid);
-                    break;
-                case GetOrdersList:
-                    doc = _cmdController->getOrdersList(net, direction, srv_uid, unit, tokenName, price_min, price_max);
-                    break;
-                case CreateOrder:
-                    doc = _cmdController->createOrder(net, direction, srv_uid, value, unit, tokenName, addr, hashTx, expires, certName, ext, region, continent);
-                    break;
-                case GetNodeStatus:
-                    doc = _cmdController->getNodeStatus();
-                    break;
-                case GetVersions:
-                    doc = _cmdController->getVersions();
-                    break;
+                switch (MetaEnum.keyToValue(method.toUtf8())) {
+                case GetNetworks:        doc = _cmdController->getNetworks(); break;
+                case GetWallets:         doc = _cmdController->getWallets(); break;
+                case GetDataWallet:      doc = _cmdController->getDataWallets(walletName); break;
+                case SendTransaction:    doc = _cmdController->sendTransaction(walletName, addr, value, tokenName, net); break;
+                case GetTransactions:    doc = _cmdController->getTransactions(addr, net); break;
+                case TxCreateJson:       doc = _cmdController->sendJsonTransaction(list); break;
+                case GetLedgerTxHash:    doc = _cmdController->getLedgetTxHash(hashTx, net); break;
+                case GetLedgerTxListAll: doc = _cmdController->getLedgetTxListAll(net); break;
+                case GetCertificates:    doc = _cmdController->getCertificates(categoryCert); break;
+                case CreateCertificate:  doc = _cmdController->createCertificate(certType, certName,categoryCert); break;
+                case StakeLockTake:      doc = _cmdController->stakeLockTake(walletName, net, hashTx); break;
+                case StakeLockHold:      doc = _cmdController->stakeLockHold(tokenName, walletName, timeStaking, net, value, reinvest, stakeNoBaseFlag); break;
+                case GetMempoolList:     doc = _cmdController->getMempoolList(net, addr, chain); break;
+                case GetMempoolTxHash:   doc = _cmdController->getMempoolTxHash(net, hashTx); //need datum hash break;
+                case CondTxCreate:       doc = _cmdController->createCondTx(net, tokenName, walletName, certName, value, unit, srv_uid); break;
+                case GetOrdersList:      doc = _cmdController->getOrdersList(net, direction, srv_uid, unit, tokenName, price_min, price_max); break;
+                case CreateOrder:        doc = _cmdController->createOrder(net, direction, srv_uid, value, unit, tokenName, addr, hashTx, expires, certName, ext, region, continent); break;
+                case GetNodeStatus:      doc = _cmdController->getNodeStatus(); break;
+                case GetVersions:        doc = _cmdController->getVersions(); break;
                 default:
                     qWarning()<<"Unknown request";
-                    doc = _cmdController->processingResult("bad", "Unknown request: " + cmd);
+                    doc = _cmdController->processingResult("bad", "Unknown request: " + method);
                     break;
                 }
             }else{
