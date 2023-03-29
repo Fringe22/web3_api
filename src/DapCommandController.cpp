@@ -1,48 +1,26 @@
-#include "DapWebControll.h"
-#include "CellframeNodeConfig.h"
-#include <QFile>
-#include <QFileInfo>
-#include <QFileInfoList>
-#include <QDir>
-#include <iostream>
+#include "DapCommandController.h"
 
-#include <QString>
-#include "dap_cert.h"
-#include "dap_cert_file.h"
-
-class DapCertificateType
+DapCommandController::DapCommandController(QString nodeStatus, QObject *parent)
+    : QObject{parent}
 {
-    Q_GADGET
-public:
-    //certificate type access
-    enum AccessKeyType{
-        Public = 0,
-        PublicAndPrivate = 1, // this type is called "Private" !!!
-        Both = 2, // used only for filtering !!!
-        Error = -1
-    };
-    Q_ENUM(AccessKeyType);
+    s_nodeStatus = nodeStatus;
 
-    //certificate location dir
-    enum DirType{
-        DefaultDir = 0,
-        ShareDir
-    };
-    Q_ENUM(DirType);
+#if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
+    s_pathJsonCmd =  QString("/opt/%1/data/").arg(DAP_BRAND_LO);
+#elif defined(Q_OS_MACOS)
+    s_pathJsonCmd =  QString("/Users/%1/Applications/Cellframe.app/Contents/Resources/var/data/").arg(getenv("USER"));
+#elif defined (Q_OS_WIN)
+    s_pathJsonCmd =  QString("%1/%2/data/").arg(regWGetUsrPath()).arg(DAP_BRAND);
+#endif
 
+}
 
-public:
-    explicit DapCertificateType() {  }
-    AccessKeyType getAccessKeyType(const QString &certFile);
-    QJsonObject getSimpleCertificateInfo(const QFileInfo &info, const DapCertificateType::DirType& dirType);
-};
-
-DapCertificateType::AccessKeyType DapCertificateType::getAccessKeyType(const QString &certFilePath)
+DapCertificateTypes::AccessKeyType DapCertificateTypes::getAccessKeyType(const QString &certFilePath)
 {
     dap_cert_t* certFile = dap_cert_file_load(qPrintable(certFilePath));
     if (certFile == nullptr){
         qCritical() << "file not open" << certFilePath;
-        return DapCertificateType::Error;
+        return DapCertificateTypes::Error;
         //WARNING нужна более продвинутая обработка ошибок, но по умолчанию вызов этой функции проиходит сразу после получение списка файлов
     }
 
@@ -52,19 +30,19 @@ DapCertificateType::AccessKeyType DapCertificateType::getAccessKeyType(const QSt
     int publicKeySize = certFile->enc_key->pub_key_data_size;
 
     if (privateKeySize == 0 && publicKeySize > 0)
-        result =  DapCertificateType::Public;
+        result =  DapCertificateTypes::Public;
     else
     if (privateKeySize > 0 && publicKeySize > 0)
-        result =  DapCertificateType::PublicAndPrivate;
+        result =  DapCertificateTypes::PublicAndPrivate;
     else
-        result = DapCertificateType::Error;
+        result = DapCertificateTypes::Error;
 
     dap_cert_delete(certFile);
 
     return result;
 }
 
-QJsonObject DapCertificateType::getSimpleCertificateInfo(const QFileInfo &info, const DapCertificateType::DirType& dirType)
+QJsonObject DapCertificateTypes::getSimpleCertificateInfo(const QFileInfo &info, const DapCertificateTypes::DirType& dirType)
 {
     return QJsonObject({
                             { "fileName", info.fileName() }
@@ -75,7 +53,7 @@ QJsonObject DapCertificateType::getSimpleCertificateInfo(const QFileInfo &info, 
                       });
 }
 
-QString DapWebControll::send_cmd(QString cmd)
+QString DapCommandController::send_cmd(QString cmd)
 {
     QProcess process;
     qDebug() << "command:" << cmd;
@@ -87,7 +65,7 @@ QString DapWebControll::send_cmd(QString cmd)
     return result;
 }
 
-QJsonDocument DapWebControll::processingResult(QString status, QString errorMsg, QJsonObject data)
+QJsonDocument DapCommandController::processingResult(QString status, QString errorMsg, QJsonObject data)
 {
     QJsonObject obj;
     obj.insert("status", status);
@@ -97,7 +75,7 @@ QJsonDocument DapWebControll::processingResult(QString status, QString errorMsg,
     return doc;
 }
 
-QJsonDocument DapWebControll::processingResult(QString status, QString errorMsg, QJsonArray data)
+QJsonDocument DapCommandController::processingResult(QString status, QString errorMsg, QJsonArray data)
 {
     QJsonObject obj;
     obj.insert("status", status);
@@ -107,7 +85,7 @@ QJsonDocument DapWebControll::processingResult(QString status, QString errorMsg,
     return doc;
 }
 
-QJsonDocument DapWebControll::processingResult(QString status, QString errorMsg, QString data)
+QJsonDocument DapCommandController::processingResult(QString status, QString errorMsg, QString data)
 {
     QJsonObject obj;
     obj.insert("status", status);
@@ -117,7 +95,7 @@ QJsonDocument DapWebControll::processingResult(QString status, QString errorMsg,
     return doc;
 }
 
-QJsonDocument DapWebControll::processingResult(QString status, QString errorMsg)
+QJsonDocument DapCommandController::processingResult(QString status, QString errorMsg)
 {
     QJsonObject obj;
     obj.insert("status", status);
@@ -127,7 +105,7 @@ QJsonDocument DapWebControll::processingResult(QString status, QString errorMsg)
     return doc;
 }
 
-QJsonDocument DapWebControll::getWallets()
+QJsonDocument DapCommandController::getWallets()
 {
     QString command = QString("%1 wallet list")
             .arg(CLI_PATH);
@@ -160,7 +138,7 @@ QJsonDocument DapWebControll::getWallets()
     return docResult;
 }
 
-QJsonDocument DapWebControll::getNetworks()
+QJsonDocument DapCommandController::getNetworks()
 {
     QString command = QString("%1 net list")
             .arg(CLI_PATH);
@@ -192,7 +170,7 @@ QJsonDocument DapWebControll::getNetworks()
     return docResult;
 }
 
-QJsonDocument DapWebControll::getDataWallets(QString walletName)
+QJsonDocument DapCommandController::getDataWallets(QString walletName)
 {
     QString command = QString("%1 net list")
             .arg(CLI_PATH);
@@ -277,7 +255,7 @@ QJsonDocument DapWebControll::getDataWallets(QString walletName)
     return docResult = processingResult("ok", "", arrObj);
 }
 
-QJsonDocument DapWebControll::sendTransaction(QString walletName, QString to, QString value, QString tokenName, QString net)
+QJsonDocument DapCommandController::sendTransaction(QString walletName, QString to, QString value, QString tokenName, QString net)
 {
     QString txCommand = QString("%1 tx_create -net %2 -from_wallet %3 "
                                 "-to_addr %4 -token %5 -value %6 -fee 50000000000000000").arg(CLI_PATH);
@@ -314,7 +292,7 @@ QJsonDocument DapWebControll::sendTransaction(QString walletName, QString to, QS
     return docResult;
 }
 
-QJsonDocument DapWebControll::getTransactions(QString addr, QString net)
+QJsonDocument DapCommandController::getTransactions(QString addr, QString net)
 {
     QString txHistoryCommand = QString("%1 tx_history -net %2 -addr %3").arg(CLI_PATH);
 
@@ -375,7 +353,7 @@ QJsonDocument DapWebControll::getTransactions(QString addr, QString net)
     return docResult;
 }
 
-QJsonDocument DapWebControll::getLedgetTxHash(QString hash, QString net)
+QJsonDocument DapCommandController::getLedgetTxHash(QString hash, QString net)
 {
     QString command = QString("%1 ledger info -hash %2 -net %3")
             .arg(CLI_PATH).arg(hash).arg(net);
@@ -400,8 +378,16 @@ QJsonDocument DapWebControll::getLedgetTxHash(QString hash, QString net)
     return docResult;
 }
 
-QJsonDocument DapWebControll::sendJsonTransaction(QJsonDocument jsonCommand)
+QJsonDocument DapCommandController::sendJsonTransaction(QStringList listData)
 {
+    QRegularExpression regex("{((?>[^{}]+|(?R))*)}");
+    QRegularExpressionMatch match = regex.match(listData.at(0));
+
+    if (!match.hasMatch())
+        return processingResult("bad", "Incorrect json data");
+
+    QJsonDocument jsonCommand = QJsonDocument::fromJson(match.captured(0).toStdString().data());
+
     QString path = s_pathJsonCmd + "tx_json.json";
     QFile file(path);
 
@@ -415,6 +401,7 @@ QJsonDocument DapWebControll::sendJsonTransaction(QJsonDocument jsonCommand)
     QString result = send_cmd(txCustomCommand);
 
     QJsonDocument docResult;
+
     if(result.isEmpty())
         docResult = processingResult("bad", QString("Node is offline"));
     else if(result.contains("No valid items"))
@@ -425,7 +412,7 @@ QJsonDocument DapWebControll::sendJsonTransaction(QJsonDocument jsonCommand)
     return docResult;
 }
 
-QJsonDocument DapWebControll::getLedgetTxListAll(QString net)
+QJsonDocument DapCommandController::getLedgetTxListAll(QString net)
 {
     QString command = QString("%1 ledger tx -net %2 -all")
             .arg(CLI_PATH).arg(net);
@@ -446,7 +433,7 @@ QJsonDocument DapWebControll::getLedgetTxListAll(QString net)
     return docResult;
 }
 
-QJsonDocument DapWebControll::getMempoolList(QString net, QString addr, QString chain)
+QJsonDocument DapCommandController::getMempoolList(QString net, QString addr, QString chain)
 {
     QString command = QString("%1 mempool_list -net %2")
             .arg(CLI_PATH).arg(net);
@@ -472,16 +459,16 @@ QJsonDocument DapWebControll::getMempoolList(QString net, QString addr, QString 
     return docResult;
 }
 
-QJsonDocument DapWebControll::getCertificates(QString categoryCert)
+QJsonDocument DapCommandController::getCertificates(QString categoryCert)
 {
     QJsonDocument docResult;
     QJsonArray result;
     QJsonArray items;
 
     auto parseDir =
-        [&result](const QString& dirPath, const DapCertificateType::DirType& dirType, const QString& categoryCert) -> bool
+        [&result](const QString& dirPath, const DapCertificateTypes::DirType& dirType, const QString& categoryCert) -> bool
         {
-            DapCertificateType check;
+            DapCertificateTypes check;
             QDir dir(dirPath);
 
             if (!dir.exists()) {
@@ -497,9 +484,9 @@ QJsonDocument DapWebControll::getCertificates(QString categoryCert)
             foreach (const QFileInfo& info, list) {
                 if (info.suffix() == "dcert"/* && dirType == DapCertificateType::DefaultDir*/) {       //выбираем только файлы сертификатов с расширением dcert
 
-                    if(check.getAccessKeyType(info.filePath()) == DapCertificateType::Public && categoryCert == "public")
+                    if(check.getAccessKeyType(info.filePath()) == DapCertificateTypes::Public && categoryCert == "public")
                         result.append(check.getSimpleCertificateInfo(info, dirType));
-                    else if(check.getAccessKeyType(info.filePath()) == DapCertificateType::PublicAndPrivate && categoryCert == "private")
+                    else if(check.getAccessKeyType(info.filePath()) == DapCertificateTypes::PublicAndPrivate && categoryCert == "private")
                         result.append(check.getSimpleCertificateInfo(info, dirType));
                     else if(categoryCert == "" || categoryCert == "all")
                         result.append(check.getSimpleCertificateInfo(info, dirType));
@@ -508,8 +495,8 @@ QJsonDocument DapWebControll::getCertificates(QString categoryCert)
             return true;
         };
     //предполагаем что в разных папках лежат, разные ключи.
-    parseDir(CellframeNodeConfig::instance()->getDefaultCADir(), DapCertificateType::DefaultDir, categoryCert);
-    parseDir(CellframeNodeConfig::instance()->getShareCADir(), DapCertificateType::ShareDir, categoryCert);
+    parseDir(CellframeNodeConfig::instance()->getDefaultCADir(), DapCertificateTypes::DefaultDir, categoryCert);
+    parseDir(CellframeNodeConfig::instance()->getShareCADir(), DapCertificateTypes::ShareDir, categoryCert);
 
     for(int i = 0; i < result.count(); i++)
     {
@@ -551,7 +538,7 @@ QJsonDocument DapWebControll::getCertificates(QString categoryCert)
         return docResult = processingResult("bad", "Certificates not found" );
 }
 
-QJsonDocument DapWebControll::createCertificate(QString type, QString name, QString categoryCert)
+QJsonDocument DapCommandController::createCertificate(QString type, QString name, QString categoryCert)
 {
     QFileInfo info(CellframeNodeConfig::instance()->getDefaultCADir() + QString("/%1.dcert").arg(name) );
 
@@ -613,7 +600,7 @@ QJsonDocument DapWebControll::createCertificate(QString type, QString name, QStr
 
 }
 
-QJsonDocument DapWebControll::stakeLockHold(QString tokenName, QString walletName,  QString time_staking,  QString net, QString coins, QString reinvest, QString noBaseFlag)
+QJsonDocument DapCommandController::stakeLockHold(QString tokenName, QString walletName,  QString time_staking,  QString net, QString coins, QString reinvest, QString noBaseFlag)
 {
     QString command = QString("%1 stake_lock hold -net %2 -wallet %3 -time_staking %4 "
                               "-coins %5 -token %6 -reinvest %7 %8").arg(CLI_PATH);
@@ -652,7 +639,7 @@ QJsonDocument DapWebControll::stakeLockHold(QString tokenName, QString walletNam
     return docResult;
 }
 
-QJsonDocument DapWebControll::stakeLockTake(QString walletName, QString net, QString hash)
+QJsonDocument DapCommandController::stakeLockTake(QString walletName, QString net, QString hash)
 {
     QString command = QString("%1 stake_lock take -net %2 -tx %3 -wallet %4").arg(CLI_PATH);
 
@@ -685,7 +672,7 @@ QJsonDocument DapWebControll::stakeLockTake(QString walletName, QString net, QSt
     return docResult;
 }
 
-QJsonDocument DapWebControll::getMempoolTxHash(QString net, QString hash)
+QJsonDocument DapCommandController::getMempoolTxHash(QString net, QString hash)
 {
     QString command = QString("%1 mempool_check -datum %2 -net %3")
             .arg(CLI_PATH).arg(hash).arg(net);
@@ -708,7 +695,7 @@ QJsonDocument DapWebControll::getMempoolTxHash(QString net, QString hash)
     return docResult;
 }
 
-QJsonDocument DapWebControll::getNodeStatus()
+QJsonDocument DapCommandController::getNodeStatus()
 {
     QJsonDocument docResult;
     QJsonObject obj;
@@ -723,7 +710,7 @@ QJsonDocument DapWebControll::getNodeStatus()
     return docResult;
 }
 
-QJsonDocument DapWebControll::getVersions()
+QJsonDocument DapCommandController::getVersions()
 {
     QJsonDocument docResult;
     QJsonObject obj;
@@ -748,7 +735,7 @@ QJsonDocument DapWebControll::getVersions()
     return docResult;
 }
 
-QJsonDocument DapWebControll::createCondTx(QString net, QString tokenName, QString walletName, QString cert, QString value, QString unit, QString srv_uid)
+QJsonDocument DapCommandController::createCondTx(QString net, QString tokenName, QString walletName, QString cert, QString value, QString unit, QString srv_uid)
 {
     QString command = QString("%1 tx_cond_create -net %2 -token %3 -wallet %4 -cert %5 -value %6 -unit %7 -srv_uid %8")
             .arg(CLI_PATH).arg(net).arg(tokenName).arg(walletName).arg(cert).arg(value).arg(unit).arg(srv_uid);
@@ -775,7 +762,7 @@ QJsonDocument DapWebControll::createCondTx(QString net, QString tokenName, QStri
     return docResult;
 }
 
-QJsonDocument DapWebControll::getOrdersList(QString net, QString direction, QString srv_uid, QString unit, QString tokenName, QString price_min, QString price_max)
+QJsonDocument DapCommandController::getOrdersList(QString net, QString direction, QString srv_uid, QString unit, QString tokenName, QString price_min, QString price_max)
 {
     QString command = QString("%1 net_srv -net %2 order find").arg(CLI_PATH).arg(net);
 
@@ -845,7 +832,7 @@ QJsonDocument DapWebControll::getOrdersList(QString net, QString direction, QStr
     }
 }
 
-QJsonDocument DapWebControll::createOrder(QString net, QString direction, QString srv_uid, QString price, QString unit, QString tokenName,
+QJsonDocument DapCommandController::createOrder(QString net, QString direction, QString srv_uid, QString price, QString unit, QString tokenName,
                                           QString node_addr, QString tx_cond,QString expires, QString certName,
                                           QString ext, QString region, QString continent)
 {
@@ -896,4 +883,3 @@ QJsonDocument DapWebControll::createOrder(QString net, QString direction, QStrin
 
     return docResult;
 }
-
