@@ -1,7 +1,4 @@
 #include "DapWebControll.h"
-#ifdef Q_OS_WIN
-#include "registry.h"
-#endif
 
 DapWebControll::DapWebControll(QObject *parent)
     : QObject{parent},

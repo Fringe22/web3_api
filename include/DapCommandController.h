@@ -15,6 +15,12 @@
 #include <QString>
 #include <iostream>
 #include <QProcess>
+#include <QDebug>
+#include <QDateTime>
+
+#ifdef Q_OS_WIN
+#include "registry.h"
+#endif
 
 #include "dap_cert.h"
 #include "dap_cert_file.h"
