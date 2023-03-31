@@ -25,6 +25,7 @@
 #include "dap_cert.h"
 #include "dap_cert_file.h"
 #include "CellframeNodeConfig.h"
+#include "dap_chain_common.h"
 
 class DapCommandController : public QObject
 {
