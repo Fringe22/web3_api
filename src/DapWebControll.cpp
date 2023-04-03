@@ -117,7 +117,7 @@ void DapWebControll::clientRequest(QString req, int idUser)
                 case StakeLockTake:      doc = _cmdController->stakeLockTake(walletName, net, hashTx); break;
                 case StakeLockHold:      doc = _cmdController->stakeLockHold(tokenName, walletName, timeStaking, net, value, reinvest, stakeNoBaseFlag); break;
                 case GetMempoolList:     doc = _cmdController->getMempoolList(net, addr, chain); break;
-                case GetMempoolTxHash:   doc = _cmdController->getMempoolTxHash(net, hashTx); //need datum hash break;
+                case GetMempoolTxHash:   doc = _cmdController->getMempoolTxHash(net, hashTx); break; //need datum hash break;
                 case CondTxCreate:       doc = _cmdController->createCondTx(net, tokenName, walletName, certName, value, unit, srv_uid); break;
                 case GetOrdersList:      doc = _cmdController->getOrdersList(net, direction, srv_uid, unit, tokenName, price_min, price_max); break;
                 case CreateOrder:        doc = _cmdController->createOrder(net, direction, srv_uid, value, unit, tokenName, addr, hashTx, expires, certName, ext, region, continent); break;
@@ -157,8 +157,7 @@ void DapWebControll::rcvAccept(bool accept, int index)
 
 void DapWebControll::rcvNodeStatus(QVariant nodeStatus)
 {
-    QJsonDocument doc = QJsonDocument::fromJson(nodeStatus.toString().toUtf8());
-    QVariantMap map = doc.object().toVariantMap();
+    QVariantMap map = nodeStatus.toMap();
     for(auto it=map.begin(); it!=map.end(); it++)
     {
         if(it.key()=="connect_state")
