@@ -485,7 +485,7 @@ QJsonDocument DapCommandController::sendJsonTransaction(QStringList listData)
 
     if(result.isEmpty())
         docResult = processingResult("bad", QString("Node is offline"));
-    else if(result.contains("No valid items"))
+    else if(result.contains("No valid items") || result.contains("Can't create") || result.contains("Not found") || result.contains("error") || result.contains("Error"))
         docResult = processingResult("bad", result);
     else
         docResult = processingResult("ok", "", result);
