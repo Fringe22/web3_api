@@ -179,8 +179,8 @@ QJsonDocument DapCommandController::getDataWallets(QString walletName)
 
     result.remove(' ');
     result.remove('\r');
+    result.remove('\t');
     result.remove("Networks:");
-    result.remove(':');
 
     QJsonDocument docResult;
     QJsonArray arrObj;
