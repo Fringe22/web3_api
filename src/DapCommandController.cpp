@@ -150,16 +150,25 @@ QJsonDocument DapCommandController::getNetworks()
     QJsonArray jsonArr;
     QStringList list;
 
-    result.remove(' ');
-    result.remove('\r');
-    result.remove('\t');
-    result.remove("Networks:");
-
-    if(!(result.isEmpty() || result.isNull() || result.contains('\'')))
+    if (!result.contains("Socket connection err") &&
+        result.contains("Networks:"))
     {
-        list = result.split('\n', QString::SkipEmptyParts);
-        for(int i = 0; i < list.length(); i++)
-            jsonArr.append(list[i]);
+        result.remove(' ');
+        result.remove('\r');
+        result.remove('\t');
+        result.remove("Networks:");
+        if(!(result.isEmpty() || result.isNull() || result.contains('\'')))
+        {
+            list = result.split('\n', QString::SkipEmptyParts);
+            for(int i = 0; i < list.length(); i++)
+                jsonArr.append(list[i]);
+        }
+    }
+    else
+        qWarning() << "Net list ERROR! Result:" << result;
+
+    if (!list.isEmpty())
+    {
 
         docResult = processingResult("ok", "", jsonArr);
     }
@@ -177,18 +186,24 @@ QJsonDocument DapCommandController::getDataWallets(QString walletName)
             .arg(CLI_PATH);
     QString result = send_cmd(command);
 
-    result.remove(' ');
-    result.remove('\r');
-    result.remove('\t');
-    result.remove("Networks:");
-
+    QStringList netlist;
     QJsonDocument docResult;
     QJsonArray arrObj;
-    QStringList netlist;
 
-    if(!(result.isEmpty() || result.isNull() || result.contains('\'')))
-        netlist = result.split('\n', QString::SkipEmptyParts);
+    if (!result.contains("Socket connection err") &&
+        result.contains("Networks:"))
+    {
+        result.remove(' ');
+        result.remove('\r');
+        result.remove('\t');
+        result.remove("Networks:");
+        if(!(result.isEmpty() || result.isNull() || result.contains('\'')))
+            netlist = result.split('\n', QString::SkipEmptyParts);
+    }
     else
+        qWarning() << "Net list ERROR! Result:" << result;
+
+    if (netlist.isEmpty())
     {
         qWarning() << "Can't parse result" << result;
         docResult = processingResult("bad", "Can't parse result. " + result);
