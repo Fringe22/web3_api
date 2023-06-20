@@ -130,7 +130,7 @@ QJsonDocument DapCommandController::getWallets()
             }
             docResult = processingResult("ok", "", jsonArr);
         }else{
-            qWarning() << "Can't parse result" << result;
+            qWarning() << "Can't parse result" << result.simplified();
             docResult = processingResult("bad", "Can't parse result. " + result);
         }
     }else{
@@ -648,7 +648,7 @@ QJsonDocument DapCommandController::createCertificate(QString type, QString name
     qInfo() << "command:" << args;
     process.start(args);
     process.waitForFinished(-1);
-    qInfo() << "result:" << process.readAll();
+    qInfo() << "result:" << process.readAll().simplified();
     process.close();
     QString newCertName;
 
@@ -670,7 +670,7 @@ QJsonDocument DapCommandController::createCertificate(QString type, QString name
         process.waitForFinished(-1);
 
         QString result(process.readAll());
-        qInfo() << "result:" << result;
+        qInfo() << "result:" << result.simplified();
         info.refresh();
     }
 
