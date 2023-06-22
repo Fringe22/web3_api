@@ -42,7 +42,11 @@ public:
         GetOrdersList,
         CreateOrder,
         GetNodeStatus,
-        GetVersions
+        GetVersions,
+        NodeAdd,
+        GetNodeIP,
+        NodeDump,
+        GetNodeNetState
     };
 
 private slots:

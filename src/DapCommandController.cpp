@@ -55,15 +55,47 @@ QJsonObject DapCertificateTypes::getSimpleCertificateInfo(const QFileInfo &info,
 
 QString DapCommandController::send_cmd(QString cmd)
 {
+#ifdef Q_OS_ANDROID
+
+    QAndroidJniObject cmd_jni = QAndroidJniObject::fromString(cmd);
+    jstring myJString = cmd_jni.object<jstring>();
+
+    QAndroidJniObject nodeJniObj("com/CellframeWallet/Node");
+    if (!nodeJniObj.isValid())
+    {
+        qWarning()<<QString("nodeJni not valid!");
+        return QString();
+    }
+
+    QString res=  nodeJniObj.callObjectMethod("cliCommand",
+                                            "(Landroid/content/Context;Ljava/lang/String;)Ljava/lang/String;",
+                                            QtAndroid::androidContext().object(), myJString).toString();
+    QAndroidJniEnvironment env;
+    if (env->ExceptionCheck())
+    {
+    // Handle exception here.
+        qDebug("*** JNI exception ***");
+        env->ExceptionDescribe();
+        env->ExceptionClear();
+        return QString();
+    }
+    else
+    {
+        return res;
+    }
+
+#else
     QProcess process;
     process.start(cmd);
 
-    if(process.waitForFinished(5000))
+    if(process.waitForFinished(10000))
         return QString::fromLatin1(process.readAll());
     else{
         qWarning()<<QString("Timeout request: %1").arg(cmd);
         return QString();
     }
+#endif
+
 }
 
 QJsonDocument DapCommandController::processingResult(QString status, QString errorMsg, QJsonObject data)
@@ -978,4 +1010,145 @@ QJsonDocument DapCommandController::createOrder(QString net, QString direction, 
     }
 
     return docResult;
+}
+
+QJsonDocument DapCommandController::nodeAdd(QString net, QString nodeAddr, QString ip)
+{
+    QString command = QString("%1 node add").arg(CLI_PATH).arg(net);
+
+    command += QString(" -net %1").arg(net);
+    command += QString(" -addr %1").arg(nodeAddr);
+    command += QString(" -cell %1").arg("0x0000000000000001");
+    command += QString(" -ipv4 %1").arg(ip);
+
+    QString result = send_cmd(command);
+
+    QJsonDocument docResult;
+    QJsonObject obj;
+
+    if(!result.isEmpty())
+    {
+//        if(result.contains("Error") || result.contains("can't find") || result.contains("requires parameter"))
+//            return docResult = processingResult("bad", result);
+        if(result.simplified() == "node added"){
+            return docResult = processingResult("ok", "", "node added");
+        }else{
+            return docResult = processingResult("bad", result);
+        }
+    }else{
+        docResult = processingResult("bad", QString("Node is offline"));
+    }
+
+    return docResult;
+}
+
+QJsonDocument DapCommandController::getNodeIP(QString net, QString nodeAddr)
+{
+    QString command = QString("%1 node dump -net %2").arg(CLI_PATH).arg(net);
+    QString result = send_cmd(command);
+
+    QJsonDocument docResult;
+    QJsonObject obj;
+
+    QRegularExpression regular(
+        R"(^node address (\S+)\tcell (\S+)\tipv4 (\S+)\tport: (\S+)\tnumber of links (\S+))", QRegularExpression::MultilineOption);
+    QRegularExpressionMatchIterator matchItr = regular.globalMatch(result);
+
+    bool flag = false;
+    if(matchItr.hasNext())
+    {
+        while (matchItr.hasNext())
+        {
+            QRegularExpressionMatch match = matchItr.next();
+
+            if(match.captured(1) == nodeAddr)
+            {
+                obj.insert("node IP", match.captured(3));
+                flag = true;
+                break;
+            }
+        }
+        if(flag)
+            docResult = processingResult("ok", "", obj);
+        else
+            docResult = processingResult("bad", "", QString("Could't find node with address: " + nodeAddr));
+    }
+    else
+    {
+        docResult = processingResult("bad", result);
+    }
+
+    return docResult;
+
+}
+
+QJsonDocument DapCommandController::nodeDump(QString net)
+{
+    QString command = QString("%1 node dump -net %2").arg(CLI_PATH).arg(net);
+    QString result = send_cmd(command);
+
+    QJsonDocument docResult;
+    QJsonArray arr;
+
+    QRegularExpression regular(
+        R"(^node address (\S+)\tcell (\S+)\tipv4 (\S+)\tport: (\S+)\tnumber of links (\S+))", QRegularExpression::MultilineOption);
+    QRegularExpressionMatchIterator matchItr = regular.globalMatch(result);
+
+    if(matchItr.hasNext())
+    {
+        while (matchItr.hasNext())
+        {
+            QRegularExpressionMatch match = matchItr.next();
+
+            QJsonObject obj;
+
+            obj.insert("node address", match.captured(1));
+            obj.insert("cell", match.captured(2));
+            obj.insert("ipv4", match.captured(3));
+            obj.insert("port", match.captured(4));
+            obj.insert("number of links", match.captured(5));
+
+            arr.append(obj);
+        }
+        docResult = processingResult("ok", "", arr);
+    }
+    else
+    {
+        docResult = processingResult("bad", result);
+    }
+
+    return docResult;
+
+}
+
+QJsonDocument DapCommandController::getNodeNetState(QString net)
+{
+    QString command = QString("%1 net -net %2 get status").arg(CLI_PATH).arg(net);
+    QString result = send_cmd(command);
+
+    QJsonDocument docResult;
+
+    QRegularExpression rx(R"***(^Network "(\S+)" has state (\S+) \(target state (\S*)\), .*cur node address ([A-F0-9]{4}::[A-F0-9]{4}::[A-F0-9]{4}::[A-F0-9]{4}))***");
+    QRegularExpressionMatch match = rx.match(result);
+    if (!match.hasMatch()) {
+        return docResult = processingResult("bad", "", result);
+    }
+
+    QJsonObject resultObj({
+                                {"state"              , match.captured(2)},
+                                {"target_state"       , match.captured(3)},
+                                {"node_address"       , match.captured(4)}
+                            });
+
+    // ---------- Links count ----------------
+    QRegularExpression rxLinks(R"(\), active links (\d+) from (\d+),)");
+    match = rxLinks.match(result);
+    if (!match.hasMatch()) {
+        return docResult = processingResult("ok", "", resultObj);
+    }
+
+    resultObj.insert("active_links_count", match.captured(1));
+    resultObj.insert("links_count"       , match.captured(2));
+
+    return docResult = processingResult("ok", "", resultObj);
 }

@@ -72,7 +72,7 @@ void DapWebControll::clientRequest(QString req, int idUser)
             QString walletName, net, addr, value, tokenName, id, hashTx, certType,
                     certName, timeStaking, reinvest, stakeNoBaseFlag = "", srv_uid, unit,
                     categoryCert, direction, price_min, price_max, expires, ext, region, continent,
-                    chain;
+                    chain, ip;
 
             id              = query.queryItemValue("id");
 
@@ -100,6 +100,7 @@ void DapWebControll::clientRequest(QString req, int idUser)
             region          = query.queryItemValue("region");
             continent       = query.queryItemValue("continent");
             chain           = query.queryItemValue("chain");
+            ip              = query.queryItemValue("ip");
 
             if(!s_id.isEmpty() && (s_id.indexOf(id) != -1)){
 
@@ -123,6 +124,10 @@ void DapWebControll::clientRequest(QString req, int idUser)
                 case CreateOrder:        doc = _cmdController->createOrder(net, direction, srv_uid, value, unit, tokenName, addr, hashTx, expires, certName, ext, region, continent); break;
                 case GetNodeStatus:      doc = _cmdController->getNodeStatus(); break;
                 case GetVersions:        doc = _cmdController->getVersions(); break;
+                case NodeAdd:            doc = _cmdController->nodeAdd(net, addr, ip); break;
+                case GetNodeIP:          doc = _cmdController->getNodeIP(net, addr); break;
+                case NodeDump:           doc = _cmdController->nodeDump(net); break;
+                case GetNodeNetState:    doc = _cmdController->getNodeNetState(net); break;
                 default:
                     qWarning()<<"Unknown request";
                     doc = _cmdController->processingResult("bad", "Unknown request: " + method);
