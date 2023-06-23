@@ -1,5 +1,11 @@
 #include "DapCommandController.h"
 
+#ifdef __ANDROID__
+#include "qandroidfunctions.h"
+#include "qandroidjnienvironment.h"
+#include "qandroidjniobject.h"
+#endif
+
 DapCommandController::DapCommandController(QString nodeStatus, QObject *parent)
     : QObject{parent}
 {
