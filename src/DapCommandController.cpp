@@ -737,7 +737,7 @@ QJsonDocument DapCommandController::createCertificate(QString type, QString name
 QJsonDocument DapCommandController::stakeLockHold(QString tokenName, QString walletName,  QString time_staking,  QString net, QString coins, QString reinvest, QString noBaseFlag)
 {
     QString command = QString("%1 stake_lock hold -net %2 -wallet %3 -time_staking %4 "
-                              "-coins %5 -token %6 -reinvest %7 %8").arg(CLI_PATH);
+                              "-coins %5 -token %6 -reinvest %7 %8 -fee 50000000000000000").arg(CLI_PATH);
 
     command = command.arg(net);
     command = command.arg(walletName);
