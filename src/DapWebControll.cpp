@@ -12,6 +12,9 @@ DapWebControll::DapWebControll(QObject *parent)
 
     _tcpServer = new DapWebServerController();
     connect(_tcpServer, &DapWebServerController::rcvClientRequest, this, &DapWebControll::clientRequest);
+//    QJsonDocument doc = _cmdController->getFee("raiden");
+//    QString fee = doc.object()["data"].toObject()["validator fee"].toObject()["average fee datoshi"].toString();
+//    qDebug()<<"";
 }
 
 QString DapWebControll::getRandomString()
@@ -41,6 +44,16 @@ QString DapWebControll::getNewId()
 
 void DapWebControll::clientRequest(QString req, int idUser)
 {
+    QJsonDocument doc;
+
+    if(req.split("/?").length() <= 1)
+    {
+       qWarning() << "Can't parse request" << req;
+       doc = _cmdController->processingResult("bad", "Invalid reqeust");
+       _tcpServer->sendResponce(doc.toJson(), idUser);
+       return;
+    }
+
     QString url_string = req.split("/?")[1].split(" HTTP")[0];
 
     QUrlQuery query(url_string);
@@ -49,13 +62,12 @@ void DapWebControll::clientRequest(QString req, int idUser)
 
     QStringList list = req.split("\n", QString::SkipEmptyParts);
 
-    QJsonDocument doc;
-
     if (method.isEmpty()){
-        qWarning() << "Can't parse request" << list.at(0);
-        doc = _cmdController->processingResult("bad", "Can't parse request");
+        qWarning() << "Empty request" << list.at(0);
+        doc = _cmdController->processingResult("ok", "","Empty request. That is all right. I am here.");
     }else{
         qDebug()<<"request = " << method;
+
 
         if(method == "Connect"){
             if(s_connectFrontendStatus){
@@ -118,7 +130,7 @@ void DapWebControll::clientRequest(QString req, int idUser)
                 case StakeLockTake:      doc = _cmdController->stakeLockTake(walletName, net, hashTx); break;
                 case StakeLockHold:      doc = _cmdController->stakeLockHold(tokenName, walletName, timeStaking, net, value, reinvest, stakeNoBaseFlag); break;
                 case GetMempoolList:     doc = _cmdController->getMempoolList(net, addr, chain); break;
-                case GetMempoolTxHash:   doc = _cmdController->getMempoolTxHash(net, hashTx); break; //need datum hash break;
+                case GetMempoolTxHash:   doc = _cmdController->getMempoolTxHash(net, hashTx); break; //need datum hash
                 case CondTxCreate:       doc = _cmdController->createCondTx(net, tokenName, walletName, certName, value, unit, srv_uid); break;
                 case GetOrdersList:      doc = _cmdController->getOrdersList(net, direction, srv_uid, unit, tokenName, price_min, price_max); break;
                 case CreateOrder:        doc = _cmdController->createOrder(net, direction, srv_uid, value, unit, tokenName, addr, hashTx, expires, certName, ext, region, continent); break;
@@ -128,6 +140,7 @@ void DapWebControll::clientRequest(QString req, int idUser)
                 case GetNodeIP:          doc = _cmdController->getNodeIP(net, addr); break;
                 case NodeDump:           doc = _cmdController->nodeDump(net); break;
                 case GetNodeNetState:    doc = _cmdController->getNodeNetState(net); break;
+                case GetFee:             doc = _cmdController->getFee(net); break;
                 default:
                     qWarning()<<"Unknown request";
                     doc = _cmdController->processingResult("bad", "Unknown request: " + method);

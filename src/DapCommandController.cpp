@@ -311,14 +311,22 @@ QJsonDocument DapCommandController::getDataWallets(QString walletName)
 
 QJsonDocument DapCommandController::sendTransaction(QString walletName, QString to, QString value, QString tokenName, QString net)
 {
+
+    QJsonDocument docFee = getFee(net);
+    QString fee = "50000000000000000";
+
+    if(docFee.object()["status"].toString() == "ok")
+        fee = docFee.object()["data"].toObject()["validator fee"].toObject()["average fee datoshi"].toString();
+
     QString txCommand = QString("%1 tx_create -net %2 -from_wallet %3 "
-                                "-to_addr %4 -token %5 -value %6 -fee 50000000000000000").arg(CLI_PATH);
+                                "-to_addr %4 -token %5 -value %6 -fee %7").arg(CLI_PATH);
 
     txCommand = txCommand.arg(net);
     txCommand = txCommand.arg(walletName);
     txCommand = txCommand.arg(to);
     txCommand = txCommand.arg(tokenName);
     txCommand = txCommand.arg(value);
+    txCommand = txCommand.arg(fee);
 
     QString resultTx = send_cmd(txCommand);
     QJsonDocument docResult;
@@ -736,8 +744,14 @@ QJsonDocument DapCommandController::createCertificate(QString type, QString name
 
 QJsonDocument DapCommandController::stakeLockHold(QString tokenName, QString walletName,  QString time_staking,  QString net, QString coins, QString reinvest, QString noBaseFlag)
 {
+    QJsonDocument docFee = getFee(net);
+    QString fee = "50000000000000000";
+
+    if(docFee.object()["status"].toString() == "ok")
+        fee = docFee.object()["data"].toObject()["validator fee"].toObject()["average fee datoshi"].toString();
+
     QString command = QString("%1 stake_lock hold -net %2 -wallet %3 -time_staking %4 "
-                              "-coins %5 -token %6 -reinvest %7 %8 -fee 50000000000000000").arg(CLI_PATH);
+                              "-coins %5 -token %6 -reinvest %7 -fee %8 %9").arg(CLI_PATH);
 
     command = command.arg(net);
     command = command.arg(walletName);
@@ -745,6 +759,7 @@ QJsonDocument DapCommandController::stakeLockHold(QString tokenName, QString wal
     command = command.arg(coins);
     command = command.arg(tokenName);
     command = command.arg(reinvest);
+    command = command.arg(fee);
     command = command.arg(noBaseFlag);
 
     QString result = send_cmd(command);
@@ -871,8 +886,14 @@ QJsonDocument DapCommandController::getVersions()
 
 QJsonDocument DapCommandController::createCondTx(QString net, QString tokenName, QString walletName, QString cert, QString value, QString unit, QString srv_uid)
 {
-    QString command = QString("%1 tx_cond_create -net %2 -token %3 -wallet %4 -cert %5 -value %6 -unit %7 -srv_uid %8")
-            .arg(CLI_PATH).arg(net).arg(tokenName).arg(walletName).arg(cert).arg(value).arg(unit).arg(srv_uid);
+    QJsonDocument docFee = getFee(net);
+    QString fee = "50000000000000000";
+
+    if(docFee.object()["status"].toString() == "ok")
+        fee = docFee.object()["data"].toObject()["validator fee"].toObject()["average fee datoshi"].toString();
+
+    QString command = QString("%1 tx_cond_create -net %2 -token %3 -wallet %4 -cert %5 -value %6 -unit %7 -srv_uid %8 -fee %9")
+            .arg(CLI_PATH).arg(net).arg(tokenName).arg(walletName).arg(cert).arg(value).arg(unit).arg(srv_uid).arg(fee);
 
     QString result = send_cmd(command);
 
@@ -1124,7 +1145,57 @@ QJsonDocument DapCommandController::nodeDump(QString net)
     }
 
     return docResult;
+}
 
+QJsonDocument DapCommandController::getFee(QString net)
+{
+    QString command = QString("%1 net -net %2 get fee").arg(CLI_PATH).arg(net);
+    QString result = send_cmd(command);
+
+    QJsonDocument docResult;
+    QJsonObject objRes;
+
+    //TODO: need add serrvice fee, but it not completed
+
+    QRegularExpression regular(
+        R"(Fees on (.+) network:\n\t Network: (.+) \((.+)\) (.+) Addr: (.+)\nValidator fee: \n\t MIN: (.+) \((.+)\) (.+)\n\t MAX: (.+) \((.+)\) (.+)\n\t Average: (.+) \((.+)\) (.+))");
+    QRegularExpressionMatch match = regular.match(result);
+
+    objRes.insert("network", net);
+    qDebug()<< match.lastCapturedIndex();
+
+    if(match.hasMatch() && match.lastCapturedIndex() == 14)
+    {
+        QJsonObject objNet;
+
+        objNet.insert("fee coins", match.captured(2));
+        objNet.insert("fee datoshi", match.captured(3));
+        objNet.insert("fee ticker", match.captured(4));
+        objNet.insert("fee addr", match.captured(5));
+
+        objRes.insert("network fee", objNet);
+
+        QJsonObject objValidator;
+
+        objValidator.insert("min fee coins", match.captured(6));
+        objValidator.insert("min fee datoshi", match.captured(7));
+        objValidator.insert("max fee coins", match.captured(9));
+        objValidator.insert("max fee datoshi", match.captured(10));
+        objValidator.insert("average fee coins", match.captured(12));
+        objValidator.insert("average fee datoshi", match.captured(13));
+        objValidator.insert("fee ticker", match.captured(14));
+
+        objRes.insert("validator fee", objValidator);
+
+
+        docResult = processingResult("ok", "", objRes);
+    }
+    else
+    {
+        docResult = processingResult("bad", result);
+    }
+
+    return docResult;
 }
 
 QJsonDocument DapCommandController::getNodeNetState(QString net)

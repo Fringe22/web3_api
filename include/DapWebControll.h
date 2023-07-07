@@ -46,7 +46,8 @@ public:
         NodeAdd,
         GetNodeIP,
         NodeDump,
-        GetNodeNetState
+        GetNodeNetState,
+        GetFee
     };
 
 private slots:
