@@ -790,11 +790,18 @@ QJsonDocument DapCommandController::stakeLockHold(QString tokenName, QString wal
 
 QJsonDocument DapCommandController::stakeLockTake(QString walletName, QString net, QString hash)
 {
-    QString command = QString("%1 stake_lock take -net %2 -tx %3 -wallet %4").arg(CLI_PATH);
+    QJsonDocument docFee = getFee(net);
+    QString fee = "50000000000000000";
+
+    if(docFee.object()["status"].toString() == "ok")
+        fee = docFee.object()["data"].toObject()["validator fee"].toObject()["average fee datoshi"].toString();
+
+    QString command = QString("%1 stake_lock take -net %2 -tx %3 -wallet %4 -fee %5").arg(CLI_PATH);
 
     command = command.arg(net);
     command = command.arg(hash);
     command = command.arg(walletName);
+    command = command.arg(fee);
 
     QString result = send_cmd(command);
     QJsonDocument docResult;
