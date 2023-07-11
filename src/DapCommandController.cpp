@@ -1188,8 +1188,17 @@ QJsonDocument DapCommandController::getFee(QString net)
         objValidator.insert("min fee datoshi", match.captured(7));
         objValidator.insert("max fee coins", match.captured(9));
         objValidator.insert("max fee datoshi", match.captured(10));
-        objValidator.insert("average fee coins", match.captured(12));
-        objValidator.insert("average fee datoshi", match.captured(13));
+
+        if(match.captured(12) == "0.0")
+        {
+            objValidator.insert("average fee coins", "0.05");
+            objValidator.insert("average fee datoshi", "50000000000000000");
+        }
+        else
+        {
+            objValidator.insert("average fee coins", match.captured(12));
+            objValidator.insert("average fee datoshi", match.captured(13));
+        }
         objValidator.insert("fee ticker", match.captured(14));
 
         objRes.insert("validator fee", objValidator);
