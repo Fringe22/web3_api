@@ -141,6 +141,7 @@ void DapWebControll::clientRequest(QString req, int idUser)
                 case NodeDump:           doc = _cmdController->nodeDump(net); break;
                 case GetNodeNetState:    doc = _cmdController->getNodeNetState(net); break;
                 case GetFee:             doc = _cmdController->getFee(net); break;
+                case GetListKeys:        doc = _cmdController->getListKeys(net); break;
                 default:
                     qWarning()<<"Unknown request";
                     doc = _cmdController->processingResult("bad", "Unknown request: " + method);

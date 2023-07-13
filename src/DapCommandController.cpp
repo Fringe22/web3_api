@@ -964,7 +964,7 @@ QJsonDocument DapCommandController::getOrdersList(QString net, QString direction
                 QStringList dataList = data.split("\n");
 
                 QJsonObject obj;
-                obj.insert("hash",dataList[0].remove(" =="));
+                obj.insert("hash",dataList[0].remove(" ==").simplified());
                 dataList.removeAt(0);
 
                 for(QString str : dataList)
@@ -1244,4 +1244,58 @@ QJsonDocument DapCommandController::getNodeNetState(QString net)
     resultObj.insert("links_count"       , match.captured(2));
 
     return docResult = processingResult("ok", "", resultObj);
+}
+
+QJsonDocument DapCommandController::getListKeys(QString net)
+{
+    QString command = QString("%1 srv_stake list keys -net %2").arg(CLI_PATH).arg(net);
+    QString result = send_cmd(command);
+
+    QJsonDocument docResult;
+    QJsonObject objResult;
+    QJsonArray arr;
+
+    QRegularExpression regular(
+        R"(^Pkey hash: (.+)\n\tStake value: (.+)\n\tTx hash: (.+)\n\tNode addr: (.+)\n\tActive: (.+))", QRegularExpression::MultilineOption);
+    QRegularExpressionMatchIterator matchItr = regular.globalMatch(result);
+
+    if(matchItr.hasNext())
+    {
+        while (matchItr.hasNext())
+        {
+            QRegularExpressionMatch match = matchItr.next();
+
+            QJsonObject obj;
+
+            obj.insert("pKey hash", match.captured(1));
+            obj.insert("stake value", match.captured(2));
+            obj.insert("tx hash", match.captured(3));
+            obj.insert("node addr", match.captured(4));
+            obj.insert("active", match.captured(5));
+
+            arr.append(obj);
+        }
+
+        objResult.insert("keys", arr);
+
+        QRegularExpression rx(R"***(Total keys count: (.+)\nInactive keys count: (.+)\nMinimum value for key delegating: (.+))***");
+        QRegularExpressionMatch match = rx.match(result);
+        if (!match.hasMatch()) {
+            docResult = processingResult("ok", "", objResult);
+        }
+        else
+        {
+            objResult.insert("total keys count", match.captured(1).simplified());
+            objResult.insert("inactive keys count", match.captured(2).simplified());
+            objResult.insert("minimum value for key delegating", match.captured(3).simplified());
+
+            docResult = processingResult("ok", "", objResult);
+        }
+    }
+    else
+    {
+        docResult = processingResult("bad", result);
+    }
+
+    return docResult;
 }
