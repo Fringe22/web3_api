@@ -174,6 +174,12 @@ void DapWebControll::rcvAccept(bool accept, int index)
     }
 }
 
+void DapWebControll::rcvFrontendConnectStatus(bool status)
+{
+    s_connectFrontendStatus = status;
+    if(!status) s_id.clear();
+}
+
 void DapWebControll::rcvNodeStatus(QVariant nodeStatus)
 {
     QVariantMap map = nodeStatus.toMap();

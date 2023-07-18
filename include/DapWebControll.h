@@ -74,7 +74,7 @@ signals:
 public slots:
     void rcvAccept(bool accept, int index);
 
-    void rcvFrontendConnectStatus(bool status) {s_connectFrontendStatus = status; if(!status) s_id.clear();};
+    void rcvFrontendConnectStatus(bool status);
     void rcvNodeStatus(QVariant);
 
 };

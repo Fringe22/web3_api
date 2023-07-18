@@ -34,11 +34,15 @@ void DapWebServerController::startServer()
 
 void DapWebServerController::onNewConnection()
 {
-  qDebug()<<"New connection...";
-  QTcpSocket * _socket = nextPendingConnection();
-  s_tcpSocketList[_socket->socketDescriptor()] = _socket;
+    qDebug()<<"New connection...";
+    QTcpSocket * _socket = nextPendingConnection();
 
-  connect(_socket, &QTcpSocket::readyRead,
+    if(_socket->state() != QAbstractSocket::ConnectedState)
+        return;
+
+    s_tcpSocketList[_socket->socketDescriptor()] = _socket;
+
+    connect(_socket, &QTcpSocket::readyRead,
           this, &DapWebServerController::onReadyRead,
           Qt::QueuedConnection);
 }
@@ -46,7 +50,10 @@ void DapWebServerController::onNewConnection()
 void DapWebServerController::onReadyRead()
 {
     QTcpSocket* _socket = dynamic_cast<QTcpSocket*>(sender());
-    if ( _socket == nullptr ) { return; }
+    if ( _socket == nullptr ||
+         _socket->state() != QAbstractSocket::ConnectedState) { return; }
+
+//    qDebug()<<_socket->state();
 
     int idUser = _socket->socketDescriptor();
 
