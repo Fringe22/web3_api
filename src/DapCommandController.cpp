@@ -1175,19 +1175,19 @@ QJsonDocument DapCommandController::getFee(QString net)
     {
         QJsonObject objNet;
 
-        objNet.insert("fee coins", match.captured(2));
-        objNet.insert("fee datoshi", match.captured(3));
-        objNet.insert("fee ticker", match.captured(4));
-        objNet.insert("fee addr", match.captured(5));
+        objNet.insert("fee coins", match.captured(2).simplified());
+        objNet.insert("fee datoshi", match.captured(3).simplified());
+        objNet.insert("fee ticker", match.captured(4).simplified());
+        objNet.insert("fee addr", match.captured(5).simplified());
 
         objRes.insert("network fee", objNet);
 
         QJsonObject objValidator;
 
-        objValidator.insert("min fee coins", match.captured(6));
-        objValidator.insert("min fee datoshi", match.captured(7));
-        objValidator.insert("max fee coins", match.captured(9));
-        objValidator.insert("max fee datoshi", match.captured(10));
+        objValidator.insert("min fee coins", match.captured(6).simplified());
+        objValidator.insert("min fee datoshi", match.captured(7).simplified());
+        objValidator.insert("max fee coins", match.captured(9).simplified());
+        objValidator.insert("max fee datoshi", match.captured(10).simplified());
 
         if(match.captured(12) == "0.0")
         {
@@ -1196,10 +1196,10 @@ QJsonDocument DapCommandController::getFee(QString net)
         }
         else
         {
-            objValidator.insert("average fee coins", match.captured(12));
-            objValidator.insert("average fee datoshi", match.captured(13));
+            objValidator.insert("average fee coins", match.captured(12).simplified());
+            objValidator.insert("average fee datoshi", match.captured(13).simplified());
         }
-        objValidator.insert("fee ticker", match.captured(14));
+        objValidator.insert("fee ticker", match.captured(14).simplified());
 
         objRes.insert("validator fee", objValidator);
 
@@ -1267,11 +1267,11 @@ QJsonDocument DapCommandController::getListKeys(QString net)
 
             QJsonObject obj;
 
-            obj.insert("pKey hash", match.captured(1));
-            obj.insert("stake value", match.captured(2));
-            obj.insert("tx hash", match.captured(3));
-            obj.insert("node addr", match.captured(4));
-            obj.insert("active", match.captured(5));
+            obj.insert("pKey hash", match.captured(1).simplified());
+            obj.insert("stake value", match.captured(2).simplified());
+            obj.insert("tx hash", match.captured(3).simplified());
+            obj.insert("node addr", match.captured(4).simplified());
+            obj.insert("active", match.captured(5).simplified());
 
             arr.append(obj);
         }
