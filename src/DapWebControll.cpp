@@ -12,9 +12,9 @@ DapWebControll::DapWebControll(QObject *parent)
 
     _tcpServer = new DapWebServerController();
     connect(_tcpServer, &DapWebServerController::rcvClientRequest, this, &DapWebControll::clientRequest);
-    QJsonDocument doc = _cmdController->getNetId("raiden");
+//    QJsonDocument doc = _cmdController->getNetId("raiden");
 //    QString fee = doc.object()["data"].toObject()["validator fee"].toObject()["average fee datoshi"].toString();
-    qDebug()<<"";
+//    qDebug()<<"";
 }
 
 QString DapWebControll::getRandomString()
