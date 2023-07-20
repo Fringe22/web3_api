@@ -1169,7 +1169,7 @@ QJsonDocument DapCommandController::getFee(QString net)
     QRegularExpressionMatch match = regular.match(result);
 
     objRes.insert("network", net);
-    qDebug()<< match.lastCapturedIndex();
+//    qDebug()<< match.lastCapturedIndex();
 
     if(match.hasMatch() && match.lastCapturedIndex() == 14)
     {
@@ -1252,45 +1252,39 @@ QJsonDocument DapCommandController::getListKeys(QString net)
     QString result = send_cmd(command);
 
     QJsonDocument docResult;
-    QJsonObject objResult;
-    QJsonArray arr;
 
-    QRegularExpression regular(
-        R"(^Pkey hash: (.+)\n\tStake value: (.+)\n\tTx hash: (.+)\n\tNode addr: (.+)\n\tActive: (.+))", QRegularExpression::MultilineOption);
-    QRegularExpressionMatchIterator matchItr = regular.globalMatch(result);
+    QRegularExpression rx(R"***(has id (\S+))***");
+    QRegularExpressionMatch match = rx.match(result);
+    if (!match.hasMatch()) {
+        return docResult = processingResult("bad", "", result);
+    }
 
-    if(matchItr.hasNext())
+    QJsonObject resultObj({
+        {"state"              , match.captured(2)},
+        {"target_state"       , match.captured(3)},
+        {"node_address"       , match.captured(4)}
+    });
+
+    return docResult;
+}
+
+QJsonDocument DapCommandController::getNetId(QString net)
+{
+    QString command = QString("%1 net -net %2 get id").arg(CLI_PATH).arg(net);
+    QString result = send_cmd(command);
+
+    QJsonDocument docResult;
+    QJsonObject objRes;
+
+    QRegularExpression regular(R"(has id (\S+))");
+    QRegularExpressionMatch match = regular.match(result);
+
+    if(match.hasMatch())
     {
-        while (matchItr.hasNext())
-        {
-            QRegularExpressionMatch match = matchItr.next();
+        objRes.insert("network", net);
+        objRes.insert("id", match.captured(1).simplified());
 
-            QJsonObject obj;
-
-            obj.insert("pKey hash", match.captured(1).simplified());
-            obj.insert("stake value", match.captured(2).simplified());
-            obj.insert("tx hash", match.captured(3).simplified());
-            obj.insert("node addr", match.captured(4).simplified());
-            obj.insert("active", match.captured(5).simplified());
-
-            arr.append(obj);
-        }
-
-        objResult.insert("keys", arr);
-
-        QRegularExpression rx(R"***(Total keys count: (.+)\nInactive keys count: (.+)\nMinimum value for key delegating: (.+))***");
-        QRegularExpressionMatch match = rx.match(result);
-        if (!match.hasMatch()) {
-            docResult = processingResult("ok", "", objResult);
-        }
-        else
-        {
-            objResult.insert("total keys count", match.captured(1).simplified());
-            objResult.insert("inactive keys count", match.captured(2).simplified());
-            objResult.insert("minimum value for key delegating", match.captured(3).simplified());
-
-            docResult = processingResult("ok", "", objResult);
-        }
+        docResult = processingResult("ok", "", objRes);
     }
     else
     {

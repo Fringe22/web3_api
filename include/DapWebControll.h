@@ -48,7 +48,8 @@ public:
         NodeDump,
         GetNodeNetState,
         GetFee,
-        GetListKeys
+        GetListKeys,
+        GetNetId
     };
 
 private slots:

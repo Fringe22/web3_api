@@ -12,9 +12,9 @@ DapWebControll::DapWebControll(QObject *parent)
 
     _tcpServer = new DapWebServerController();
     connect(_tcpServer, &DapWebServerController::rcvClientRequest, this, &DapWebControll::clientRequest);
-//    QJsonDocument doc = _cmdController->getFee("raiden");
+    QJsonDocument doc = _cmdController->getNetId("raiden");
 //    QString fee = doc.object()["data"].toObject()["validator fee"].toObject()["average fee datoshi"].toString();
-//    qDebug()<<"";
+    qDebug()<<"";
 }
 
 QString DapWebControll::getRandomString()
@@ -142,6 +142,7 @@ void DapWebControll::clientRequest(QString req, int idUser)
                 case GetNodeNetState:    doc = _cmdController->getNodeNetState(net); break;
                 case GetFee:             doc = _cmdController->getFee(net); break;
                 case GetListKeys:        doc = _cmdController->getListKeys(net); break;
+                case GetNetId:           doc = _cmdController->getNetId(net); break;
                 default:
                     qWarning()<<"Unknown request";
                     doc = _cmdController->processingResult("bad", "Unknown request: " + method);

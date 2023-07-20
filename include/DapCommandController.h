@@ -69,6 +69,7 @@ public:
 
     QJsonDocument getFee(QString net);
     QJsonDocument getListKeys(QString net);
+    QJsonDocument getNetId(QString net);
 
 
     QJsonDocument processingResult(QString status, QString errorMsg, QJsonObject data);
