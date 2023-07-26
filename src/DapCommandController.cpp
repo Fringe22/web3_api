@@ -1267,11 +1267,11 @@ QJsonDocument DapCommandController::getListKeys(QString net)
 
             QJsonObject obj;
 
-            obj.insert("pKey hash", match.captured(1));
-            obj.insert("stake value", match.captured(2));
-            obj.insert("tx hash", match.captured(3));
-            obj.insert("node addr", match.captured(4));
-            obj.insert("active", match.captured(5));
+            obj.insert("pKey hash", match.captured(1).simplified());
+            obj.insert("stake value", match.captured(2).simplified());
+            obj.insert("tx hash", match.captured(3).simplified());
+            obj.insert("node addr", match.captured(4).simplified());
+            obj.insert("active", match.captured(5).simplified());
 
             arr.append(obj);
         }
