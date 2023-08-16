@@ -81,6 +81,10 @@ public:
     QString s_pathJsonCmd;
     QString s_nodeStatus;
 
+private:
+    const QString BACKUP = "Backup";
+    const QString REGULAR_WALLET_ACTIVE = R"(^Wallet: (\S+)( \((\S+)\))?)";  
+
 };
 
 class DapCertificateTypes
