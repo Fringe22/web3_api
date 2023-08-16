@@ -12,6 +12,19 @@ DapWebControll::DapWebControll(QObject *parent)
 
     _tcpServer = new DapWebServerController();
     connect(_tcpServer, &DapWebServerController::rcvClientRequest, this, &DapWebControll::clientRequest);
+
+//    QJsonArray arr;
+//    arr.append("C236::9C05::3396::36EA");
+//    arr.append("698F::52EC::2CF9::1512");
+//    arr.append("9C5D::DAE1::1E79::71A9");
+//    arr.append("38D9::05EE::4B6F::5C79");
+//    arr.append("626B::DBB6::19DF::C372");
+
+//    QJsonDocument doc;
+//    doc.setArray(arr);
+
+//    qDebug()<<doc.toJson();
+//    _cmdController->getNodeIP("Backbone", "", doc.toJson());
 //    QJsonDocument doc = _cmdController->getNetId("raiden");
 //    QString fee = doc.object()["data"].toObject()["validator fee"].toObject()["average fee datoshi"].toString();
 //    qDebug()<<"";
@@ -84,7 +97,7 @@ void DapWebControll::clientRequest(QString req, int idUser)
             QString walletName, net, addr, value, tokenName, id, hashTx, certType,
                     certName, timeStaking, reinvest, stakeNoBaseFlag = "", srv_uid, unit,
                     categoryCert, direction, price_min, price_max, expires, ext, region, continent,
-                    chain, ip;
+                    chain, ip, jsonArray;
 
             id              = query.queryItemValue("id");
 
@@ -113,6 +126,7 @@ void DapWebControll::clientRequest(QString req, int idUser)
             continent       = query.queryItemValue("continent");
             chain           = query.queryItemValue("chain");
             ip              = query.queryItemValue("ip");
+            jsonArray       = query.queryItemValue("jsonArray");
 
             if(!s_id.isEmpty() && (s_id.indexOf(id) != -1)){
 
@@ -137,7 +151,7 @@ void DapWebControll::clientRequest(QString req, int idUser)
                 case GetNodeStatus:      doc = _cmdController->getNodeStatus(); break;
                 case GetVersions:        doc = _cmdController->getVersions(); break;
                 case NodeAdd:            doc = _cmdController->nodeAdd(net, addr, ip); break;
-                case GetNodeIP:          doc = _cmdController->getNodeIP(net, addr); break;
+                case GetNodeIP:          doc = _cmdController->getNodeIP(net, addr, jsonArray); break;
                 case NodeDump:           doc = _cmdController->nodeDump(net); break;
                 case GetNodeNetState:    doc = _cmdController->getNodeNetState(net); break;
                 case GetFee:             doc = _cmdController->getFee(net); break;
