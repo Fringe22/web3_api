@@ -1077,40 +1077,98 @@ QJsonDocument DapCommandController::nodeAdd(QString net, QString nodeAddr, QStri
     return docResult;
 }
 
-QJsonDocument DapCommandController::getNodeIP(QString net, QString nodeAddr)
+QJsonDocument DapCommandController::getNodeIP(QString net, QString nodeAddr, QString jsonArray)
 {
-    QString command = QString("%1 node dump -net %2").arg(CLI_PATH).arg(net);
-    QString result = send_cmd(command);
-
     QJsonDocument docResult;
-    QJsonObject obj;
 
-    QRegularExpression regular(
-        R"(^node address (\S+)\tcell (\S+)\tipv4 (\S+)\tport: (\S+)\tnumber of links (\S+))", QRegularExpression::MultilineOption);
-    QRegularExpressionMatchIterator matchItr = regular.globalMatch(result);
-
-    bool flag = false;
-    if(matchItr.hasNext())
+    if(!nodeAddr.isEmpty())
     {
-        while (matchItr.hasNext())
-        {
-            QRegularExpressionMatch match = matchItr.next();
+        QString command = QString("%1 node dump -net %2").arg(CLI_PATH).arg(net);
+        QString result = send_cmd(command);
 
-            if(match.captured(1) == nodeAddr)
+        QRegularExpression regular(
+            R"(^node address (\S+)\tcell (\S+)\tipv4 (\S+)\tport: (\S+)\tnumber of links (\S+))", QRegularExpression::MultilineOption);
+        QRegularExpressionMatchIterator matchItr = regular.globalMatch(result);
+
+        QJsonObject obj;
+        bool flag = false;
+        if(matchItr.hasNext())
+        {
+            while (matchItr.hasNext())
             {
-                obj.insert("node IP", match.captured(3));
-                flag = true;
-                break;
+                QRegularExpressionMatch match = matchItr.next();
+
+                if(match.captured(1) == nodeAddr)
+                {
+                    obj.insert(nodeAddr, match.captured(3));
+                    flag = true;
+                    break;
+                }
             }
-        }
-        if(flag)
+            if(!flag)
+                obj.insert(nodeAddr, "unknown ip");
+
             docResult = processingResult("ok", "", obj);
+//                docResult = processingResult("bad", "", QString("Could't find node with address: " + nodeAddr));
+        }
         else
-            docResult = processingResult("bad", "", QString("Could't find node with address: " + nodeAddr));
+        {
+            docResult = processingResult("bad", result);
+        }
     }
     else
     {
-        docResult = processingResult("bad", result);
+        QJsonDocument doc = QJsonDocument::fromJson(jsonArray.toLatin1());
+        if(doc.isArray())
+        {
+            QString command = QString("%1 node dump -net %2").arg(CLI_PATH).arg(net);
+            QString result = send_cmd(command);
+
+            QJsonArray arr = doc.array();
+            QJsonArray arrResult;
+
+            for(const auto &arrItem : qAsConst(arr))
+            {
+                QRegularExpression regular(
+                    R"(^node address (\S+)\tcell (\S+)\tipv4 (\S+)\tport: (\S+)\tnumber of links (\S+))", QRegularExpression::MultilineOption);
+                QRegularExpressionMatchIterator matchItr = regular.globalMatch(result);
+
+                QString addr = arrItem.toString();
+                bool flag = false;
+                QJsonObject obj;
+
+                if(matchItr.hasNext())
+                {
+                    while (matchItr.hasNext())
+                    {
+                        QRegularExpressionMatch match = matchItr.next();
+
+                        if(match.captured(1) == addr)
+                        {
+                            obj.insert(addr, match.captured(3));
+                            flag = true;
+                            break;
+                        }
+                    }
+                    if(!flag)
+                        obj.insert(addr, "unknown ip");
+
+                    arrResult.append(obj);
+                }
+                else
+                {
+                    docResult = processingResult("bad", result);
+                }
+            }
+            if(arrResult.count())
+                docResult = processingResult("ok", "", arrResult);
+            else
+                docResult = processingResult("bad", "Unknown processing GetNodeIP error");
+        }
+        else
+        {
+           docResult = processingResult("bad", "Unknown request data: " + jsonArray);
+        }
     }
 
     return docResult;
