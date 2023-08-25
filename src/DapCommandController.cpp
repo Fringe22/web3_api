@@ -1208,7 +1208,63 @@ QJsonDocument DapCommandController::getFee(QString net)
     }
     else
     {
+<<<<<<< Updated upstream
         docResult = processingResult("bad", result);
+=======
+        QString command = QString("%1 net -net %2 get fee").arg(CLI_PATH).arg(net);
+        QString result = send_cmd(command);
+
+
+        QJsonObject objRes;
+
+        //TODO: need add serrvice fee, but it not completed
+
+        QRegularExpression regular(
+            R"(Fees on (.+) network:\r?\n\t Network: (.+) \((.+)\) (.+) Addr: (.+)\r?\nValidator fee: \r?\n\t MIN: (.+) \((.+)\) (.+)\r?\n\t MAX: (.+) \((.+)\) (.+)\r?\n\t Average: (.+) \((.+)\) (.+) \r?\n\t Median: (.+) \((.+)\) (.+) )");
+        QRegularExpressionMatch match = regular.match(result);
+
+        objRes.insert("network", net);
+    //    qDebug()<< match.lastCapturedIndex();
+
+        if(match.hasMatch() && match.lastCapturedIndex() == 17)
+        {
+            QJsonObject objNet;
+
+            objNet.insert("fee_coins", match.captured(2).simplified());
+            objNet.insert("fee_datoshi", match.captured(3).simplified());
+            objNet.insert("fee_ticker", match.captured(4).simplified());
+            objNet.insert("fee_addr", match.captured(5).simplified());
+
+            objRes.insert("network_fee", objNet);
+
+            QJsonObject objValidator;
+
+            objValidator.insert("min_fee_coins", match.captured(6).simplified());
+            objValidator.insert("min_fee_datoshi", match.captured(7).simplified());
+            objValidator.insert("max_fee_coins", match.captured(9).simplified());
+            objValidator.insert("max_fee_datoshi", match.captured(10).simplified());
+
+            if(match.captured(12) == "0.0")
+            {
+                objValidator.insert("average_fee_coins", "0.05");
+                objValidator.insert("average_fee_datoshi", "50000000000000000");
+            }
+            else
+            {
+                objValidator.insert("average_fee_coins", match.captured(12).simplified());
+                objValidator.insert("average_fee_datoshi", match.captured(13).simplified());
+            }
+
+            objValidator.insert("median_fee_coins", match.captured(15).simplified());
+            objValidator.insert("median_fee_datoshi", match.captured(16).simplified());
+
+            objValidator.insert("fee_ticker", match.captured(17).simplified());
+            objRes.insert("validator_fee", objValidator);
+
+            feeNetworks.insert(net, objRes);
+        }
+        return docResult = processingResult("bad", result);
+>>>>>>> Stashed changes
     }
 
     return docResult;
