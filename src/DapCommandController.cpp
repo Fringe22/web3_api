@@ -1208,9 +1208,6 @@ QJsonDocument DapCommandController::getFee(QString net)
     }
     else
     {
-<<<<<<< Updated upstream
-        docResult = processingResult("bad", result);
-=======
         QString command = QString("%1 net -net %2 get fee").arg(CLI_PATH).arg(net);
         QString result = send_cmd(command);
 
@@ -1264,7 +1261,6 @@ QJsonDocument DapCommandController::getFee(QString net)
             feeNetworks.insert(net, objRes);
         }
         return docResult = processingResult("bad", result);
->>>>>>> Stashed changes
     }
 
     return docResult;
