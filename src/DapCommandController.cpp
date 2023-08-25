@@ -317,7 +317,7 @@ QJsonDocument DapCommandController::sendTransaction(QString walletName, QString 
     QString fee = "50000000000000000";
 
     if(docFee.object()["status"].toString() == "ok")
-        fee = docFee.object()["data"].toObject()["validator_fee"].toObject()["median_fee_datoshi"].toString();
+        fee = docFee.object()["data"].toObject()[net].toObject()["validator_fee"].toObject()["median_fee_datoshi"].toString();
 
     QString txCommand = QString("%1 tx_create -net %2 -from_wallet %3 "
                                 "-to_addr %4 -token %5 -value %6 -fee %7").arg(CLI_PATH);
@@ -749,7 +749,7 @@ QJsonDocument DapCommandController::stakeLockHold(QString tokenName, QString wal
     QString fee = "50000000000000000";
 
     if(docFee.object()["status"].toString() == "ok")
-        fee = docFee.object()["data"].toObject()["validator_fee"].toObject()["median_fee_datoshi"].toString();
+        fee = docFee.object()["data"].toObject()[net].toObject()["validator_fee"].toObject()["median_fee_datoshi"].toString();
 
     QString command = QString("%1 stake_lock hold -net %2 -wallet %3 -time_staking %4 "
                               "-coins %5 -token %6 -reinvest %7 -fee %8 %9").arg(CLI_PATH);
@@ -795,7 +795,7 @@ QJsonDocument DapCommandController::stakeLockTake(QString walletName, QString ne
     QString fee = "50000000000000000";
 
     if(docFee.object()["status"].toString() == "ok")
-        fee = docFee.object()["data"].toObject()["validator_fee"].toObject()["median_fee_datoshi"].toString();
+        fee = docFee.object()["data"].toObject()[net].toObject()["validator_fee"].toObject()["median_fee_datoshi"].toString();
 
     QString command = QString("%1 stake_lock take -net %2 -tx %3 -wallet %4 -fee %5").arg(CLI_PATH);
 
@@ -898,7 +898,7 @@ QJsonDocument DapCommandController::createCondTx(QString net, QString tokenName,
     QString fee = "50000000000000000";
 
     if(docFee.object()["status"].toString() == "ok")
-        fee = docFee.object()["data"].toObject()["validator_fee"].toObject()["median_fee_datoshi"].toString();
+        fee = docFee.object()["data"].toObject()[net].toObject()["validator_fee"].toObject()["median_fee_datoshi"].toString();
 
     QString command = QString("%1 tx_cond_create -net %2 -token %3 -wallet %4 -cert %5 -value %6 -unit %7 -srv_uid %8 -fee %9")
             .arg(CLI_PATH).arg(net).arg(tokenName).arg(walletName).arg(cert).arg(value).arg(unit).arg(srv_uid).arg(fee);
@@ -911,9 +911,9 @@ QJsonDocument DapCommandController::createCondTx(QString net, QString tokenName,
     if(!result.isEmpty())
     {
         if(result.contains("succefully")){
-            QRegExp rxHash("hash=0x(\\w+)");
-            rxHash.indexIn(result, 0);
-            obj.insert("hash", rxHash.cap(1));
+            QRegularExpression regular(R"(hash=(\w+))");
+            QRegularExpressionMatch match = regular.match(result);
+            obj.insert("hash", match.captured(1).simplified());
             docResult = processingResult("ok", "", obj);
         }else{
             docResult = processingResult("bad", result);
