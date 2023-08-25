@@ -157,12 +157,13 @@ QJsonDocument DapCommandController::getWallets()
 
         QJsonArray jsonArr;
 
-        QRegularExpression rx(R"(^Wallet: (\S+)( (\S+))?)", QRegularExpression::MultilineOption);
+        QRegularExpression rx(REGULAR_WALLET_ACTIVE, QRegularExpression::MultilineOption);
         QRegularExpressionMatchIterator itr = rx.globalMatch(result);
         if(itr.hasNext()){
             while (itr.hasNext()){
                 QRegularExpressionMatch match = itr.next();
                 QString walletName = match.captured(1);
+                if(BACKUP == match.captured(3)) continue;
                 walletName = walletName.split("\r")[0];
                 jsonArr.append(QJsonValue(walletName));
             }
@@ -316,7 +317,7 @@ QJsonDocument DapCommandController::sendTransaction(QString walletName, QString 
     QString fee = "50000000000000000";
 
     if(docFee.object()["status"].toString() == "ok")
-        fee = docFee.object()["data"].toObject()["validator fee"].toObject()["average fee datoshi"].toString();
+        fee = docFee.object()["data"].toObject()["validator_fee"].toObject()["median_fee_datoshi"].toString();
 
     QString txCommand = QString("%1 tx_create -net %2 -from_wallet %3 "
                                 "-to_addr %4 -token %5 -value %6 -fee %7").arg(CLI_PATH);
@@ -748,7 +749,7 @@ QJsonDocument DapCommandController::stakeLockHold(QString tokenName, QString wal
     QString fee = "50000000000000000";
 
     if(docFee.object()["status"].toString() == "ok")
-        fee = docFee.object()["data"].toObject()["validator fee"].toObject()["average fee datoshi"].toString();
+        fee = docFee.object()["data"].toObject()["validator_fee"].toObject()["median_fee_datoshi"].toString();
 
     QString command = QString("%1 stake_lock hold -net %2 -wallet %3 -time_staking %4 "
                               "-coins %5 -token %6 -reinvest %7 -fee %8 %9").arg(CLI_PATH);
@@ -794,7 +795,7 @@ QJsonDocument DapCommandController::stakeLockTake(QString walletName, QString ne
     QString fee = "50000000000000000";
 
     if(docFee.object()["status"].toString() == "ok")
-        fee = docFee.object()["data"].toObject()["validator fee"].toObject()["average fee datoshi"].toString();
+        fee = docFee.object()["data"].toObject()["validator_fee"].toObject()["median_fee_datoshi"].toString();
 
     QString command = QString("%1 stake_lock take -net %2 -tx %3 -wallet %4 -fee %5").arg(CLI_PATH);
 
@@ -897,7 +898,7 @@ QJsonDocument DapCommandController::createCondTx(QString net, QString tokenName,
     QString fee = "50000000000000000";
 
     if(docFee.object()["status"].toString() == "ok")
-        fee = docFee.object()["data"].toObject()["validator fee"].toObject()["average fee datoshi"].toString();
+        fee = docFee.object()["data"].toObject()["validator_fee"].toObject()["median_fee_datoshi"].toString();
 
     QString command = QString("%1 tx_cond_create -net %2 -token %3 -wallet %4 -cert %5 -value %6 -unit %7 -srv_uid %8 -fee %9")
             .arg(CLI_PATH).arg(net).arg(tokenName).arg(walletName).arg(cert).arg(value).arg(unit).arg(srv_uid).arg(fee);
@@ -1076,40 +1077,98 @@ QJsonDocument DapCommandController::nodeAdd(QString net, QString nodeAddr, QStri
     return docResult;
 }
 
-QJsonDocument DapCommandController::getNodeIP(QString net, QString nodeAddr)
+QJsonDocument DapCommandController::getNodeIP(QString net, QString nodeAddr, QString jsonArray)
 {
-    QString command = QString("%1 node dump -net %2").arg(CLI_PATH).arg(net);
-    QString result = send_cmd(command);
-
     QJsonDocument docResult;
-    QJsonObject obj;
 
-    QRegularExpression regular(
-        R"(^node address (\S+)\tcell (\S+)\tipv4 (\S+)\tport: (\S+)\tnumber of links (\S+))", QRegularExpression::MultilineOption);
-    QRegularExpressionMatchIterator matchItr = regular.globalMatch(result);
-
-    bool flag = false;
-    if(matchItr.hasNext())
+    if(!nodeAddr.isEmpty())
     {
-        while (matchItr.hasNext())
-        {
-            QRegularExpressionMatch match = matchItr.next();
+        QString command = QString("%1 node dump -net %2").arg(CLI_PATH).arg(net);
+        QString result = send_cmd(command);
 
-            if(match.captured(1) == nodeAddr)
+        QRegularExpression regular(
+            R"(^node address (\S+)\tcell (\S+)\tipv4 (\S+)\tport: (\S+)\tnumber of links (\S+))", QRegularExpression::MultilineOption);
+        QRegularExpressionMatchIterator matchItr = regular.globalMatch(result);
+
+        QJsonObject obj;
+        bool flag = false;
+        if(matchItr.hasNext())
+        {
+            while (matchItr.hasNext())
             {
-                obj.insert("node IP", match.captured(3));
-                flag = true;
-                break;
+                QRegularExpressionMatch match = matchItr.next();
+
+                if(match.captured(1) == nodeAddr)
+                {
+                    obj.insert(nodeAddr, match.captured(3));
+                    flag = true;
+                    break;
+                }
             }
-        }
-        if(flag)
+            if(!flag)
+                obj.insert(nodeAddr, "unknown ip");
+
             docResult = processingResult("ok", "", obj);
+//                docResult = processingResult("bad", "", QString("Could't find node with address: " + nodeAddr));
+        }
         else
-            docResult = processingResult("bad", "", QString("Could't find node with address: " + nodeAddr));
+        {
+            docResult = processingResult("bad", result);
+        }
     }
     else
     {
-        docResult = processingResult("bad", result);
+        QJsonDocument doc = QJsonDocument::fromJson(jsonArray.toLatin1());
+        if(doc.isArray())
+        {
+            QString command = QString("%1 node dump -net %2").arg(CLI_PATH).arg(net);
+            QString result = send_cmd(command);
+
+            QJsonArray arr = doc.array();
+            QJsonArray arrResult;
+
+            for(const auto &arrItem : qAsConst(arr))
+            {
+                QRegularExpression regular(
+                    R"(^node address (\S+)\tcell (\S+)\tipv4 (\S+)\tport: (\S+)\tnumber of links (\S+))", QRegularExpression::MultilineOption);
+                QRegularExpressionMatchIterator matchItr = regular.globalMatch(result);
+
+                QString addr = arrItem.toString();
+                bool flag = false;
+                QJsonObject obj;
+
+                if(matchItr.hasNext())
+                {
+                    while (matchItr.hasNext())
+                    {
+                        QRegularExpressionMatch match = matchItr.next();
+
+                        if(match.captured(1) == addr)
+                        {
+                            obj.insert(addr, match.captured(3));
+                            flag = true;
+                            break;
+                        }
+                    }
+                    if(!flag)
+                        obj.insert(addr, "unknown ip");
+
+                    arrResult.append(obj);
+                }
+                else
+                {
+                    docResult = processingResult("bad", result);
+                }
+            }
+            if(arrResult.count())
+                docResult = processingResult("ok", "", arrResult);
+            else
+                docResult = processingResult("bad", "Unknown processing GetNodeIP error");
+        }
+        else
+        {
+           docResult = processingResult("bad", "Unknown request data: " + jsonArray);
+        }
     }
 
     return docResult;
@@ -1154,59 +1213,40 @@ QJsonDocument DapCommandController::nodeDump(QString net)
     return docResult;
 }
 
-QJsonDocument DapCommandController::getFee(QString net)
+QJsonDocument DapCommandController::getFee(QString network)
 {
-    QString command = QString("%1 net -net %2 get fee").arg(CLI_PATH).arg(net);
-    QString result = send_cmd(command);
-
+    QStringList netList;
     QJsonDocument docResult;
-    QJsonObject objRes;
 
-    //TODO: need add serrvice fee, but it not completed
-
-    QRegularExpression regular(
-        R"(Fees on (.+) network:\n\t Network: (.+) \((.+)\) (.+) Addr: (.+)\nValidator fee: \n\t MIN: (.+) \((.+)\) (.+)\n\t MAX: (.+) \((.+)\) (.+)\n\t Average: (.+) \((.+)\) (.+))");
-    QRegularExpressionMatch match = regular.match(result);
-
-    objRes.insert("network", net);
-    qDebug()<< match.lastCapturedIndex();
-
-    if(match.hasMatch() && match.lastCapturedIndex() == 14)
+    if(network == "all")
     {
-        QJsonObject objNet;
+        QString command = QString("%1 net list").arg(CLI_PATH);
 
-        objNet.insert("fee coins", match.captured(2));
-        objNet.insert("fee datoshi", match.captured(3));
-        objNet.insert("fee ticker", match.captured(4));
-        objNet.insert("fee addr", match.captured(5));
+        QString result = send_cmd(command);
 
-        objRes.insert("network fee", objNet);
-
-        QJsonObject objValidator;
-
-        objValidator.insert("min fee coins", match.captured(6));
-        objValidator.insert("min fee datoshi", match.captured(7));
-        objValidator.insert("max fee coins", match.captured(9));
-        objValidator.insert("max fee datoshi", match.captured(10));
-
-        if(match.captured(12) == "0.0")
+        if (!result.contains("Socket connection err") &&
+            result.contains("Networks:"))
         {
-            objValidator.insert("average fee coins", "0.05");
-            objValidator.insert("average fee datoshi", "50000000000000000");
+            result.remove(' ');
+            result.remove('\r');
+            result.remove('\t');
+            result.remove("Networks:");
+            if(!(result.isEmpty() || result.isNull() || result.contains('\'')))
+                netList = result.split('\n', QString::SkipEmptyParts);
         }
         else
         {
-            objValidator.insert("average fee coins", match.captured(12));
-            objValidator.insert("average fee datoshi", match.captured(13));
+            qWarning() << "Net list ERROR! Result:" << result;
+            docResult = processingResult("bad", result);
+            return docResult;
         }
-        objValidator.insert("fee ticker", match.captured(14));
-
-        objRes.insert("validator fee", objValidator);
-
-
-        docResult = processingResult("ok", "", objRes);
     }
     else
+        netList.append(network);
+
+    QJsonObject feeNetworks;
+
+    for(const QString &net : qAsConst(netList))
     {
         QString command = QString("%1 net -net %2 get fee").arg(CLI_PATH).arg(net);
         QString result = send_cmd(command);
@@ -1263,6 +1303,10 @@ QJsonDocument DapCommandController::getFee(QString net)
         return docResult = processingResult("bad", result);
     }
 
+    if(!feeNetworks.isEmpty())
+        docResult = processingResult("ok", "", feeNetworks);
+    else
+        docResult = processingResult("bad", "Can't parse reply from node");
     return docResult;
 }
 
@@ -1319,11 +1363,11 @@ QJsonDocument DapCommandController::getListKeys(QString net)
 
             QJsonObject obj;
 
-            obj.insert("pKey hash", match.captured(1));
-            obj.insert("stake value", match.captured(2));
-            obj.insert("tx hash", match.captured(3));
-            obj.insert("node addr", match.captured(4));
-            obj.insert("active", match.captured(5));
+            obj.insert("pKey hash", match.captured(1).simplified());
+            obj.insert("stake value", match.captured(2).simplified());
+            obj.insert("tx hash", match.captured(3).simplified());
+            obj.insert("node addr", match.captured(4).simplified());
+            obj.insert("active", match.captured(5).simplified());
 
             arr.append(obj);
         }
@@ -1343,6 +1387,33 @@ QJsonDocument DapCommandController::getListKeys(QString net)
 
             docResult = processingResult("ok", "", objResult);
         }
+    }
+    else
+    {
+        docResult = processingResult("bad", result);
+    }
+
+    return docResult;
+
+}
+
+QJsonDocument DapCommandController::getNetId(QString net)
+{
+    QString command = QString("%1 net -net %2 get id").arg(CLI_PATH).arg(net);
+    QString result = send_cmd(command);
+
+    QJsonDocument docResult;
+    QJsonObject objRes;
+
+    QRegularExpression regular(R"(has id (\S+))");
+    QRegularExpressionMatch match = regular.match(result);
+
+    if(match.hasMatch())
+    {
+        objRes.insert("network", net);
+        objRes.insert("id", match.captured(1).simplified());
+
+        docResult = processingResult("ok", "", objRes);
     }
     else
     {

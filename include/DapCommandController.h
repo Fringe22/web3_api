@@ -63,12 +63,13 @@ public:
                               QString ext, QString region, QString continent);
 
     QJsonDocument nodeAdd(QString net, QString nodeAddr, QString ip);
-    QJsonDocument getNodeIP(QString net, QString nodeAddr);
+    QJsonDocument getNodeIP(QString net, QString nodeAddr, QString jsonArray);
     QJsonDocument nodeDump(QString net);
     QJsonDocument getNodeNetState(QString net);
 
     QJsonDocument getFee(QString net);
     QJsonDocument getListKeys(QString net);
+    QJsonDocument getNetId(QString net);
 
 
     QJsonDocument processingResult(QString status, QString errorMsg, QJsonObject data);
@@ -79,6 +80,10 @@ public:
 public:
     QString s_pathJsonCmd;
     QString s_nodeStatus;
+
+private:
+    const QString BACKUP = "Backup";
+    const QString REGULAR_WALLET_ACTIVE = R"(^Wallet: (\S+)( \((\S+)\))?)";  
 
 };
 
