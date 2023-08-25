@@ -1300,7 +1300,8 @@ QJsonDocument DapCommandController::getFee(QString network)
 
             feeNetworks.insert(net, objRes);
         }
-        return docResult = processingResult("bad", result);
+        else
+            return docResult = processingResult("bad", result);
     }
 
     if(!feeNetworks.isEmpty())
