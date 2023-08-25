@@ -317,7 +317,7 @@ QJsonDocument DapCommandController::sendTransaction(QString walletName, QString 
     QString fee = "50000000000000000";
 
     if(docFee.object()["status"].toString() == "ok")
-        fee = docFee.object()["data"].toObject()["validator fee"].toObject()["average fee datoshi"].toString();
+        fee = docFee.object()["data"].toObject()["validator_fee"].toObject()["median_fee_datoshi"].toString();
 
     QString txCommand = QString("%1 tx_create -net %2 -from_wallet %3 "
                                 "-to_addr %4 -token %5 -value %6 -fee %7").arg(CLI_PATH);
@@ -749,7 +749,7 @@ QJsonDocument DapCommandController::stakeLockHold(QString tokenName, QString wal
     QString fee = "50000000000000000";
 
     if(docFee.object()["status"].toString() == "ok")
-        fee = docFee.object()["data"].toObject()["validator fee"].toObject()["average fee datoshi"].toString();
+        fee = docFee.object()["data"].toObject()["validator_fee"].toObject()["median_fee_datoshi"].toString();
 
     QString command = QString("%1 stake_lock hold -net %2 -wallet %3 -time_staking %4 "
                               "-coins %5 -token %6 -reinvest %7 -fee %8 %9").arg(CLI_PATH);
@@ -795,7 +795,7 @@ QJsonDocument DapCommandController::stakeLockTake(QString walletName, QString ne
     QString fee = "50000000000000000";
 
     if(docFee.object()["status"].toString() == "ok")
-        fee = docFee.object()["data"].toObject()["validator fee"].toObject()["average fee datoshi"].toString();
+        fee = docFee.object()["data"].toObject()["validator_fee"].toObject()["median_fee_datoshi"].toString();
 
     QString command = QString("%1 stake_lock take -net %2 -tx %3 -wallet %4 -fee %5").arg(CLI_PATH);
 
@@ -898,7 +898,7 @@ QJsonDocument DapCommandController::createCondTx(QString net, QString tokenName,
     QString fee = "50000000000000000";
 
     if(docFee.object()["status"].toString() == "ok")
-        fee = docFee.object()["data"].toObject()["validator fee"].toObject()["average fee datoshi"].toString();
+        fee = docFee.object()["data"].toObject()["validator_fee"].toObject()["median_fee_datoshi"].toString();
 
     QString command = QString("%1 tx_cond_create -net %2 -token %3 -wallet %4 -cert %5 -value %6 -unit %7 -srv_uid %8 -fee %9")
             .arg(CLI_PATH).arg(net).arg(tokenName).arg(walletName).arg(cert).arg(value).arg(unit).arg(srv_uid).arg(fee);
@@ -1213,63 +1213,99 @@ QJsonDocument DapCommandController::nodeDump(QString net)
     return docResult;
 }
 
-QJsonDocument DapCommandController::getFee(QString net)
+QJsonDocument DapCommandController::getFee(QString network)
 {
-    QString command = QString("%1 net -net %2 get fee").arg(CLI_PATH).arg(net);
-    QString result = send_cmd(command);
-
+    QStringList netList;
     QJsonDocument docResult;
-    QJsonObject objRes;
 
-    //TODO: need add serrvice fee, but it not completed
-
-    QRegularExpression regular(
-        R"(Fees on (.+) network:\n\t Network: (.+) \((.+)\) (.+) Addr: (.+)\nValidator fee: \n\t MIN: (.+) \((.+)\) (.+)\n\t MAX: (.+) \((.+)\) (.+)\n\t Average: (.+) \((.+)\) (.+))");
-    QRegularExpressionMatch match = regular.match(result);
-
-    objRes.insert("network", net);
-//    qDebug()<< match.lastCapturedIndex();
-
-    if(match.hasMatch() && match.lastCapturedIndex() == 14)
+    if(network == "all")
     {
-        QJsonObject objNet;
+        QString command = QString("%1 net list").arg(CLI_PATH);
 
-        objNet.insert("fee coins", match.captured(2).simplified());
-        objNet.insert("fee datoshi", match.captured(3).simplified());
-        objNet.insert("fee ticker", match.captured(4).simplified());
-        objNet.insert("fee addr", match.captured(5).simplified());
+        QString result = send_cmd(command);
 
-        objRes.insert("network fee", objNet);
-
-        QJsonObject objValidator;
-
-        objValidator.insert("min fee coins", match.captured(6).simplified());
-        objValidator.insert("min fee datoshi", match.captured(7).simplified());
-        objValidator.insert("max fee coins", match.captured(9).simplified());
-        objValidator.insert("max fee datoshi", match.captured(10).simplified());
-
-        if(match.captured(12) == "0.0")
+        if (!result.contains("Socket connection err") &&
+            result.contains("Networks:"))
         {
-            objValidator.insert("average fee coins", "0.05");
-            objValidator.insert("average fee datoshi", "50000000000000000");
+            result.remove(' ');
+            result.remove('\r');
+            result.remove('\t');
+            result.remove("Networks:");
+            if(!(result.isEmpty() || result.isNull() || result.contains('\'')))
+                netList = result.split('\n', QString::SkipEmptyParts);
         }
         else
         {
-            objValidator.insert("average fee coins", match.captured(12).simplified());
-            objValidator.insert("average fee datoshi", match.captured(13).simplified());
+            qWarning() << "Net list ERROR! Result:" << result;
+            docResult = processingResult("bad", result);
+            return docResult;
         }
-        objValidator.insert("fee ticker", match.captured(14).simplified());
-
-        objRes.insert("validator fee", objValidator);
-
-
-        docResult = processingResult("ok", "", objRes);
     }
     else
+        netList.append(network);
+
+    QJsonObject feeNetworks;
+
+    for(const QString &net : qAsConst(netList))
     {
-        docResult = processingResult("bad", result);
+        QString command = QString("%1 net -net %2 get fee").arg(CLI_PATH).arg(net);
+        QString result = send_cmd(command);
+
+
+        QJsonObject objRes;
+
+        //TODO: need add serrvice fee, but it not completed
+
+        QRegularExpression regular(
+            R"(Fees on (.+) network:\n\t Network: (.+) \((.+)\) (.+) Addr: (.+)\nValidator fee: \n\t MIN: (.+) \((.+)\) (.+)\n\t MAX: (.+) \((.+)\) (.+)\n\t Average: (.+) \((.+)\) (.+) \n\t Median: (.+) \((.+)\) (.+) )");
+        QRegularExpressionMatch match = regular.match(result);
+
+        objRes.insert("network", net);
+    //    qDebug()<< match.lastCapturedIndex();
+
+        if(match.hasMatch() && match.lastCapturedIndex() == 17)
+        {
+            QJsonObject objNet;
+
+            objNet.insert("fee_coins", match.captured(2).simplified());
+            objNet.insert("fee_datoshi", match.captured(3).simplified());
+            objNet.insert("fee_ticker", match.captured(4).simplified());
+            objNet.insert("fee_addr", match.captured(5).simplified());
+
+            objRes.insert("network_fee", objNet);
+
+            QJsonObject objValidator;
+
+            objValidator.insert("min_fee_coins", match.captured(6).simplified());
+            objValidator.insert("min_fee_datoshi", match.captured(7).simplified());
+            objValidator.insert("max_fee_coins", match.captured(9).simplified());
+            objValidator.insert("max_fee_datoshi", match.captured(10).simplified());
+
+            if(match.captured(12) == "0.0")
+            {
+                objValidator.insert("average_fee_coins", "0.05");
+                objValidator.insert("average_fee_datoshi", "50000000000000000");
+            }
+            else
+            {
+                objValidator.insert("average_fee_coins", match.captured(12).simplified());
+                objValidator.insert("average_fee_datoshi", match.captured(13).simplified());
+            }
+
+            objValidator.insert("median_fee_coins", match.captured(15).simplified());
+            objValidator.insert("median_fee_datoshi", match.captured(16).simplified());
+
+            objValidator.insert("fee_ticker", match.captured(17).simplified());
+            objRes.insert("validator_fee", objValidator);
+
+            feeNetworks.insert(net, objRes);
+        }
     }
 
+    if(!feeNetworks.isEmpty())
+        docResult = processingResult("ok", "", feeNetworks);
+    else
+        docResult = processingResult("bad", "Can't parse reply from node");
     return docResult;
 }
 
