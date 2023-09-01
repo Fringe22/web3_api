@@ -811,13 +811,12 @@ QJsonDocument DapCommandController::stakeLockTake(QString walletName, QString ne
     {
         QJsonObject res;
 
-        QRegularExpression rx(R"(BURNING_TX_DATUM_HASH=(.+)\nTAKE_TX_DATUM_HASH=(.+))");
+        QRegularExpression rx(R"(TAKE_TX_DATUM_HASH = (.+))");
         QRegularExpressionMatch match = rx.match(result);
 
         if(result.contains("successfully"))
         {
-            res.insert("BURNING_TX_DATUM_HASH", match.captured(1));
-            res.insert("TAKE_TX_DATUM_HASH", match.captured(2));
+            res.insert("TAKE_TX_DATUM_HASH", match.captured(3).simplified());
             docResult = processingResult("ok", "", res);
         }
         else
