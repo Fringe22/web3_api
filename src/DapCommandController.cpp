@@ -508,7 +508,7 @@ QJsonDocument DapCommandController::getLedgetTxHash(QString hash, QString net)
 
     if(!result.isEmpty())
     {
-        if(result.contains("transaction: hash:") || result.contains("transaction: (emit) hash:")){
+        if(result.contains("transaction: hash:") || result.contains("transaction: (emit) hash:") || result.contains("transaction: hash")){
             obj.insert("string", result);
             docResult = processingResult("ok", "", obj);
         }else{
@@ -751,7 +751,7 @@ QJsonDocument DapCommandController::stakeLockHold(QString tokenName, QString wal
     if(docFee.object()["status"].toString() == "ok")
         fee = docFee.object()["data"].toObject()[net].toObject()["validator_fee"].toObject()["median_fee_datoshi"].toString();
 
-    QString command = QString("%1 stake_lock hold -net %2 -wallet %3 -time_staking %4 "
+    QString command = QString("%1 stake_lock hold -net %2 -w %3 -time_staking %4 "
                               "-coins %5 -token %6 -reinvest %7 -fee %8 %9").arg(CLI_PATH);
 
     command = command.arg(net);
@@ -770,14 +770,23 @@ QJsonDocument DapCommandController::stakeLockHold(QString tokenName, QString wal
     {
         QJsonObject res;
 
-        QRegularExpression rx(R"(Successfully hash=(.+)\n(.+)\nBASE_TX_DATUM_HASH=(.+))");
+        QRegularExpression rx(R"(Successfully hash = (.+)\n(.+))");
         QRegularExpressionMatch match = rx.match(result);
 
         if(result.contains("successfully"))
         {
-            res.insert("Successfully hash", match.captured(1));
-            res.insert("BASE_TX_DATUM_HASH", match.captured(3));
-            docResult = processingResult("ok", "", res);
+            if(!match.hasMatch())
+            {
+                qWarning() << "Error in response to the stake_lock hold request";
+                res.insert("Message", "error");
+            }
+            else
+            {
+                res.insert("Successfully hash", match.captured(1));
+                res.insert("Message", match.captured(2));
+                docResult = processingResult("ok", "", res);
+            }
+
         }
         else
             docResult = processingResult("bad", result);
@@ -797,7 +806,7 @@ QJsonDocument DapCommandController::stakeLockTake(QString walletName, QString ne
     if(docFee.object()["status"].toString() == "ok")
         fee = docFee.object()["data"].toObject()[net].toObject()["validator_fee"].toObject()["median_fee_datoshi"].toString();
 
-    QString command = QString("%1 stake_lock take -net %2 -tx %3 -wallet %4 -fee %5").arg(CLI_PATH);
+    QString command = QString("%1 stake_lock take -net %2 -tx %3 -w %4 -fee %5").arg(CLI_PATH);
 
     command = command.arg(net);
     command = command.arg(hash);
@@ -899,7 +908,7 @@ QJsonDocument DapCommandController::createCondTx(QString net, QString tokenName,
     if(docFee.object()["status"].toString() == "ok")
         fee = docFee.object()["data"].toObject()[net].toObject()["validator_fee"].toObject()["median_fee_datoshi"].toString();
 
-    QString command = QString("%1 tx_cond_create -net %2 -token %3 -wallet %4 -cert %5 -value %6 -unit %7 -srv_uid %8 -fee %9")
+    QString command = QString("%1 tx_cond_create -net %2 -token %3 -w %4 -cert %5 -value %6 -unit %7 -srv_uid %8 -fee %9")
             .arg(CLI_PATH).arg(net).arg(tokenName).arg(walletName).arg(cert).arg(value).arg(unit).arg(srv_uid).arg(fee);
 
     QString result = send_cmd(command);
@@ -1352,7 +1361,7 @@ QJsonDocument DapCommandController::getListKeys(QString net)
     QJsonArray arr;
 
     QRegularExpression regular(
-        R"(^Pkey hash: (.+)\n\tStake value: (.+)\n\tTx hash: (.+)\n\tNode addr: (.+)\n\tActive: (.+))", QRegularExpression::MultilineOption);
+        R"(^Pkey hash: (.+)\n\tStake value: (.+)\n\tRelated weight: (.+)\n\tTx hash: (.+)\n\tNode addr: (.+))", QRegularExpression::MultilineOption);
     QRegularExpressionMatchIterator matchItr = regular.globalMatch(result);
 
     if(matchItr.hasNext())
@@ -1365,9 +1374,9 @@ QJsonDocument DapCommandController::getListKeys(QString net)
 
             obj.insert("pKey hash", match.captured(1).simplified());
             obj.insert("stake value", match.captured(2).simplified());
-            obj.insert("tx hash", match.captured(3).simplified());
-            obj.insert("node addr", match.captured(4).simplified());
-            obj.insert("active", match.captured(5).simplified());
+            obj.insert("related weight", match.captured(3).simplified());
+            obj.insert("tx hash", match.captured(4).simplified());
+            obj.insert("node addr", match.captured(5).simplified());
 
             arr.append(obj);
         }
