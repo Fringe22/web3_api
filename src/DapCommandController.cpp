@@ -509,7 +509,7 @@ QJsonDocument DapCommandController::getLedgetTxHash(QString hash, QString net)
     if(!result.isEmpty())
     {
         if(result.contains("transaction: hash:") || result.contains("transaction: (emit) hash:") || result.contains("transaction: hash")){
-            obj.insert("string", result);
+            obj.insert("string", result.simplified());
             docResult = processingResult("ok", "", obj);
         }else{
             docResult = processingResult("bad", result);
@@ -782,7 +782,7 @@ QJsonDocument DapCommandController::stakeLockHold(QString tokenName, QString wal
             }
             else
             {
-                res.insert("Successfully hash", match.captured(1));
+                res.insert("Successfully hash", match.captured(1).simplified());
                 res.insert("Message", match.captured(2));
                 docResult = processingResult("ok", "", res);
             }
@@ -820,12 +820,12 @@ QJsonDocument DapCommandController::stakeLockTake(QString walletName, QString ne
     {
         QJsonObject res;
 
-        QRegularExpression rx(R"(TAKE_TX_DATUM_HASH = (.+))");
+        QRegularExpression rx(R"(TAKE_TX_DATUM_HASH = ((0x[a-fA-F0-9]{64})))");
         QRegularExpressionMatch match = rx.match(result);
 
         if(result.contains("successfully"))
         {
-            res.insert("TAKE_TX_DATUM_HASH", match.captured(3).simplified());
+            res.insert("TAKE_TX_DATUM_HASH", match.captured(1).simplified());
             docResult = processingResult("ok", "", res);
         }
         else
