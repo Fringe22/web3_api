@@ -75,10 +75,18 @@ void DapWebControll::clientRequest(QString req, int idUser)
 
     QStringList list = req.split("\n", QString::SkipEmptyParts);
 
-    if (method.isEmpty()){
-        qWarning() << "Empty request" << list.at(0);
-        doc = _cmdController->processingResult("ok", "","Empty request. That is all right. I am here.");
-    }else{
+    if(query.isEmpty())
+    {
+       qWarning() << "Empty request" << list.at(0);
+       doc = _cmdController->processingResult("ok", "","Empty request. That is all right. I am here.");
+    }
+    else if (method.isEmpty())
+    {
+       qWarning() << "Method not specified" << list.at(0);
+       doc = _cmdController->processingResult("bad", "","You must specify the method");
+    }
+    else
+    {
         qDebug()<<"request = " << method;
 
 
