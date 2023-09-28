@@ -190,10 +190,12 @@ void DapWebControll::rcvAccept(bool accept, int index)
             QJsonObject obj;
             obj.insert("id", newId);
             doc = _cmdController->processingResult("ok", "", obj);
-        }else
-            doc = _cmdController->processingResult("bad", "The User declined the request");
+            _tcpServer->sendResponce(doc.toJson(), index);
+        }else {
+            _tcpServer->ignoreIt(index);
+        }
 
-        _tcpServer->sendResponce(doc.toJson(), index);
+
     }
 }
 
