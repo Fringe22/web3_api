@@ -1095,7 +1095,7 @@ QJsonDocument DapCommandController::getNodeIP(QString net, QString nodeAddr, QSt
         QString result = send_cmd(command);
 
         QRegularExpression regular(
-            R"(^node address (\S+)\tcell (\S+)\tipv4 (\S+)\tport: (\S+)\tnumber of links (\S+))", QRegularExpression::MultilineOption);
+            R"(^(\b(?:[0-9A-Fa-f]{4}::){3}[0-9A-Fa-f]{4})(\s*)(\S*)(\s*)(\S*)(\s*)(\S*)(\s*)(.+)   )", QRegularExpression::MultilineOption);
         QRegularExpressionMatchIterator matchItr = regular.globalMatch(result);
 
         QJsonObject obj;
@@ -1138,7 +1138,7 @@ QJsonDocument DapCommandController::getNodeIP(QString net, QString nodeAddr, QSt
             for(const auto &arrItem : qAsConst(arr))
             {
                 QRegularExpression regular(
-                    R"(^node address (\S+)\tcell (\S+)\tipv4 (\S+)\tport: (\S+)\tnumber of links (\S+))", QRegularExpression::MultilineOption);
+                    R"(^(\b(?:[0-9A-Fa-f]{4}::){3}[0-9A-Fa-f]{4})(\s*)(\S*)(\s*)(\S*)(\s*)(\S*)(\s*)(.+)   )", QRegularExpression::MultilineOption);
                 QRegularExpressionMatchIterator matchItr = regular.globalMatch(result);
 
                 QString addr = arrItem.toString();
@@ -1192,7 +1192,7 @@ QJsonDocument DapCommandController::nodeDump(QString net)
     QJsonArray arr;
 
     QRegularExpression regular(
-        R"(^node address (\S+)\tcell (\S+)\tipv4 (\S+)\tport: (\S+)\tnumber of links (\S+))", QRegularExpression::MultilineOption);
+        R"(^(\b(?:[0-9A-Fa-f]{4}::){3}[0-9A-Fa-f]{4})(\s*)(\S*)(\s*)(\S*)(\s*)(\S*)(\s*)(.+)   )", QRegularExpression::MultilineOption);
     QRegularExpressionMatchIterator matchItr = regular.globalMatch(result);
 
     if(matchItr.hasNext())
@@ -1204,10 +1204,10 @@ QJsonDocument DapCommandController::nodeDump(QString net)
             QJsonObject obj;
 
             obj.insert("node address", match.captured(1));
-            obj.insert("cell", match.captured(2));
             obj.insert("ipv4", match.captured(3));
-            obj.insert("port", match.captured(4));
-            obj.insert("number of links", match.captured(5));
+            obj.insert("port", match.captured(5));
+            obj.insert("pinner", match.captured(7));
+            obj.insert("date", match.captured(9));
 
             arr.append(obj);
         }
