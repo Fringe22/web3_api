@@ -69,6 +69,8 @@ private:
     DapWebServerController * _tcpServer;
     DapCommandController * _cmdController;
 
+    bool isBlocked(QString site);
+
 signals:
     void signalConnectRequest(QString site, int index);
 

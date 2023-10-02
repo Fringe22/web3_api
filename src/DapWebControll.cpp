@@ -1,4 +1,5 @@
 #include "DapWebControll.h"
+#include <QSettings>
 
 DapWebControll::DapWebControll(QObject *parent)
     : QObject{parent},
@@ -89,6 +90,17 @@ void DapWebControll::clientRequest(QString req, int idUser)
     {
         qDebug()<<"request = " << method;
 
+        // Check site for blocking
+        QRegularExpression regex(R"(Origin: ([a-zA-Z\:\/\-\.]+))");
+        QRegularExpressionMatch match = regex.match(req);
+        QString site = match.captured(1);
+
+        // get switch status from gui
+        bool blocked = isBlocked(site);
+        if(blocked == true) {
+            _tcpServer->ignoreIt(idUser);
+            return;
+        }
 
         if(method == "Connect"){
             if(s_connectFrontendStatus){
@@ -197,6 +209,28 @@ void DapWebControll::rcvAccept(bool accept, int index)
 
 
     }
+}
+
+bool DapWebControll::isBlocked(QString site)
+{
+    bool found = false;
+
+    // get ban web sites list from gui settings
+    QString orgName = "Cellframe Network";
+    QString appName = DAP_BRAND;
+
+    QSettings guiSettings(orgName, appName);
+    QString value = guiSettings.value("webSites").toString();
+
+    QStringList list = value.split(";");
+    for(int i = 0; i < list.size(); i++) {
+        QStringList parts = list.at(i).split(",");
+        if(parts.size() < 2) continue;
+        if(parts.at(0) != site) continue;
+        return parts.at(1) == "false" ? true : false ;
+    }
+
+    return found;
 }
 
 void DapWebControll::rcvFrontendConnectStatus(bool status)
