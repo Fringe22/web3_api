@@ -16,6 +16,8 @@ public:
     void sendResponce(QByteArray resp, int clientIndex);
     void ignoreIt(int clientIndex);
     bool isContainsId(int id){return s_tcpSocketList.contains(id);};
+    bool isLoopback(int clientIndex);
+    bool isBlocked(QString site);
 
 signals:
     void rcvClientRequest(QString req, int clientIndex);

@@ -1,5 +1,4 @@
 #include "DapWebControll.h"
-#include <QSettings>
 
 DapWebControll::DapWebControll(QObject *parent)
     : QObject{parent},
@@ -88,25 +87,26 @@ void DapWebControll::clientRequest(QString req, int idUser)
     }
     else
     {
-        qDebug()<<"request = " << method;
-
         // Check site for blocking
         QRegularExpression regex(R"(Origin: ([a-zA-Z\:\/\-\.]+))");
         QRegularExpressionMatch match = regex.match(req);
         QString site = match.captured(1);
 
+        if(site.isEmpty()) {
+            if(_tcpServer->isLoopback(idUser) == true) site = "localhost";
+        }
+
         // get switch status from gui
-        bool blocked = isBlocked(site);
+        bool blocked = _tcpServer->isBlocked(site);
         if(blocked == true) {
+            qDebug() << "ignore: " << site;
             _tcpServer->ignoreIt(idUser);
             return;
         }
 
         if(method == "Connect"){
             if(s_connectFrontendStatus){
-                QRegularExpression regex(R"(Origin: ([a-zA-Z\:\/\-\.]+))");
-                QRegularExpressionMatch match = regex.match(req);
-                emit signalConnectRequest(match.captured(1), idUser);
+                emit signalConnectRequest(site, idUser);
                 return;
             }else{
                 doc = _cmdController->processingResult("bad", "The request cannot be processed. User is offline.");
@@ -209,28 +209,6 @@ void DapWebControll::rcvAccept(bool accept, int index)
 
 
     }
-}
-
-bool DapWebControll::isBlocked(QString site)
-{
-    bool found = false;
-
-    // get ban web sites list from gui settings
-    QString orgName = "Cellframe Network";
-    QString appName = DAP_BRAND;
-
-    QSettings guiSettings(orgName, appName);
-    QString value = guiSettings.value("webSites").toString();
-
-    QStringList list = value.split(";");
-    for(int i = 0; i < list.size(); i++) {
-        QStringList parts = list.at(i).split(",");
-        if(parts.size() < 2) continue;
-        if(parts.at(0) != site) continue;
-        return parts.at(1) == "false" ? true : false ;
-    }
-
-    return found;
 }
 
 void DapWebControll::rcvFrontendConnectStatus(bool status)
