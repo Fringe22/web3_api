@@ -1055,7 +1055,8 @@ QJsonDocument DapCommandController::createOrder(QString net, QString direction, 
     return docResult;
 }
 
-QJsonDocument DapCommandController::nodeAdd(QString net, QString nodeAddr, QString ip)
+QJsonDocument DapCommandController::nodeAdd(const QString& net, const QString& nodeAddr,
+                                            const QString& ip, const QString& port)
 {
     QString command = QString("%1 node add").arg(CLI_PATH).arg(net);
 
@@ -1063,6 +1064,7 @@ QJsonDocument DapCommandController::nodeAdd(QString net, QString nodeAddr, QStri
     command += QString(" -addr %1").arg(nodeAddr);
     command += QString(" -cell %1").arg("0x0000000000000001");
     command += QString(" -ipv4 %1").arg(ip);
+    command += QString(" -port %1").arg(port);
 
     QString result = send_cmd(command);
 
@@ -1289,19 +1291,13 @@ QJsonDocument DapCommandController::getFee(QString network)
             objValidator.insert("max_fee_coins", match.captured(9).simplified());
             objValidator.insert("max_fee_datoshi", match.captured(10).simplified());
 
-            if(match.captured(12) == "0.0")
-            {
-                objValidator.insert("average_fee_coins", "0.05");
-                objValidator.insert("average_fee_datoshi", "50000000000000000");
-            }
-            else
-            {
-                objValidator.insert("average_fee_coins", match.captured(12).simplified());
-                objValidator.insert("average_fee_datoshi", match.captured(13).simplified());
-            }
+            QString average_fee_coins = match.captured(12);
+            objValidator.insert("average_fee_coins", average_fee_coins == "0.0" ? "0.05" : match.captured(12));
+            objValidator.insert("average_fee_datoshi", average_fee_coins == "0.0" ? "50000000000000000" : match.captured(13));
 
-            objValidator.insert("median_fee_coins", match.captured(15).simplified());
-            objValidator.insert("median_fee_datoshi", match.captured(16).simplified());
+            QString median_fee_coins = match.captured(15);
+            objValidator.insert("median_fee_coins", median_fee_coins == "0.0" ? "0.05" : match.captured(15));
+            objValidator.insert("median_fee_datoshi", median_fee_coins == "0.0" ? "50000000000000000" : match.captured(16));
 
             objValidator.insert("fee_ticker", match.captured(17).simplified());
             objRes.insert("validator_fee", objValidator);

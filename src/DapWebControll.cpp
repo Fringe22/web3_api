@@ -105,7 +105,7 @@ void DapWebControll::clientRequest(QString req, int idUser)
             QString walletName, net, addr, value, tokenName, id, hashTx, certType,
                     certName, timeStaking, reinvest, stakeNoBaseFlag = "", srv_uid, unit,
                     categoryCert, direction, price_min, price_max, expires, ext, region, continent,
-                    chain, ip, jsonArray;
+                    chain, ip, jsonArray, port;
 
             id              = query.queryItemValue("id");
 
@@ -135,6 +135,7 @@ void DapWebControll::clientRequest(QString req, int idUser)
             chain           = query.queryItemValue("chain");
             ip              = query.queryItemValue("ip");
             jsonArray       = query.queryItemValue("jsonArray");
+            port       = query.queryItemValue("port");
 
             if(!s_id.isEmpty() && (s_id.indexOf(id) != -1)){
 
@@ -158,7 +159,7 @@ void DapWebControll::clientRequest(QString req, int idUser)
                 case CreateOrder:        doc = _cmdController->createOrder(net, direction, srv_uid, value, unit, tokenName, addr, hashTx, expires, certName, ext, region, continent); break;
                 case GetNodeStatus:      doc = _cmdController->getNodeStatus(); break;
                 case GetVersions:        doc = _cmdController->getVersions(); break;
-                case NodeAdd:            doc = _cmdController->nodeAdd(net, addr, ip); break;
+                case NodeAdd:            doc = _cmdController->nodeAdd(net, addr, ip, port); break;
                 case GetNodeIP:          doc = _cmdController->getNodeIP(net, addr, jsonArray); break;
                 case NodeDump:           doc = _cmdController->nodeDump(net); break;
                 case GetNodeNetState:    doc = _cmdController->getNodeNetState(net); break;

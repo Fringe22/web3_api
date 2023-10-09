@@ -62,7 +62,7 @@ public:
                               QString addr, QString hashTx,QString expires, QString certName,
                               QString ext, QString region, QString continent);
 
-    QJsonDocument nodeAdd(QString net, QString nodeAddr, QString ip);
+    QJsonDocument nodeAdd(const QString &net, const QString &nodeAddr, const QString &ip, const QString &port);
     QJsonDocument getNodeIP(QString net, QString nodeAddr, QString jsonArray);
     QJsonDocument nodeDump(QString net);
     QJsonDocument getNodeNetState(QString net);
