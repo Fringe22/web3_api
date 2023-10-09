@@ -58,9 +58,9 @@ public:
     QJsonDocument stakeLockHold(QString tokenName, QString walletName,  QString time_staking,  QString net, QString coins, QString reinvest, QString baseFlag);
 
     QJsonDocument getOrdersList(QString net, QString direction, QString srv_uid, QString unit, QString tokenName, QString price_min, QString price_max);
-    QJsonDocument createOrder(QString net, QString direction, QString srv_uid, QString value, QString unit, QString tokenName,
-                              QString addr, QString hashTx,QString expires, QString certName,
-                              QString ext, QString region, QString continent);
+    QJsonDocument createOrder(const QString &net, const QString &direction, const QString &srv_uid, const QString &value, const QString &unit, const QString &tokenName,
+                              const QString &addr, const QString &hashTx, const QString &expires, const QString &certName,
+                              const QString &ext, const QString &region, const QString &continent, const QString &units);
 
     QJsonDocument nodeAdd(const QString &net, const QString &nodeAddr, const QString &ip, const QString &port);
     QJsonDocument getNodeIP(QString net, QString nodeAddr, QString jsonArray);

@@ -1003,9 +1003,9 @@ QJsonDocument DapCommandController::getOrdersList(QString net, QString direction
     }
 }
 
-QJsonDocument DapCommandController::createOrder(QString net, QString direction, QString srv_uid, QString price, QString unit, QString tokenName,
-                                          QString node_addr, QString tx_cond,QString expires, QString certName,
-                                          QString ext, QString region, QString continent)
+QJsonDocument DapCommandController::createOrder(const QString& net, const QString& direction, const QString& srv_uid, const QString& price, const QString& unit, const QString& tokenName,
+                                          const QString& node_addr, const QString& tx_cond,const QString& expires, const QString& certName,
+                                          const QString& ext, const QString& region, const QString& continent, const QString& units)
 {
     QString command = QString("%1 net_srv -net %2 order create").arg(CLI_PATH).arg(net);
 
@@ -1015,6 +1015,7 @@ QJsonDocument DapCommandController::createOrder(QString net, QString direction, 
     command += QString(" -price_unit %1").arg(unit);
     command += QString(" -price_token %1").arg(tokenName);
     command += QString(" -cert %1").arg(certName);
+    command += QString(" -units %1").arg(units);
 
 
     if(!node_addr.isEmpty())

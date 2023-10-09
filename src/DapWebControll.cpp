@@ -105,7 +105,7 @@ void DapWebControll::clientRequest(QString req, int idUser)
             QString walletName, net, addr, value, tokenName, id, hashTx, certType,
                     certName, timeStaking, reinvest, stakeNoBaseFlag = "", srv_uid, unit,
                     categoryCert, direction, price_min, price_max, expires, ext, region, continent,
-                    chain, ip, jsonArray, port;
+                    chain, ip, jsonArray, port, units;
 
             id              = query.queryItemValue("id");
 
@@ -135,7 +135,8 @@ void DapWebControll::clientRequest(QString req, int idUser)
             chain           = query.queryItemValue("chain");
             ip              = query.queryItemValue("ip");
             jsonArray       = query.queryItemValue("jsonArray");
-            port       = query.queryItemValue("port");
+            port            = query.queryItemValue("port");
+            units            = query.queryItemValue("units");
 
             if(!s_id.isEmpty() && (s_id.indexOf(id) != -1)){
 
@@ -156,7 +157,7 @@ void DapWebControll::clientRequest(QString req, int idUser)
                 case GetMempoolTxHash:   doc = _cmdController->getMempoolTxHash(net, hashTx); break; //need datum hash
                 case CondTxCreate:       doc = _cmdController->createCondTx(net, tokenName, walletName, certName, value, unit, srv_uid); break;
                 case GetOrdersList:      doc = _cmdController->getOrdersList(net, direction, srv_uid, unit, tokenName, price_min, price_max); break;
-                case CreateOrder:        doc = _cmdController->createOrder(net, direction, srv_uid, value, unit, tokenName, addr, hashTx, expires, certName, ext, region, continent); break;
+                case CreateOrder:        doc = _cmdController->createOrder(net, direction, srv_uid, value, unit, tokenName, addr, hashTx, expires, certName, ext, region, continent, units); break;
                 case GetNodeStatus:      doc = _cmdController->getNodeStatus(); break;
                 case GetVersions:        doc = _cmdController->getVersions(); break;
                 case NodeAdd:            doc = _cmdController->nodeAdd(net, addr, ip, port); break;
