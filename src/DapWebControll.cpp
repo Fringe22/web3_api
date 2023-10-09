@@ -87,19 +87,24 @@ void DapWebControll::clientRequest(QString req, int idUser)
     }
     else
     {
-        // Check site for blocking
+        // get site name
         QRegularExpression regex(R"(Origin: ([a-zA-Z\:\/\-\.]+))");
         QRegularExpressionMatch match = regex.match(req);
         QString site = match.captured(1);
 
         if(site.isEmpty()) {
-            if(_tcpServer->isLoopback(idUser) == true) site = "localhost";
+            if(_tcpServer->isLoopback(idUser) == true)
+                site = "localhost";
+            else {
+                site = "undefined";
+                qDebug() << "Request with unknown site name: " << req;
+            }
         }
 
-        // get switch status from gui
-        bool blocked = _tcpServer->isBlocked(site);
+        // check site in the blocklist
+        bool blocked = isBlocked(site);
         if(blocked == true) {
-            qDebug() << "ignore: " << site;
+            qDebug() << "request from " << site << " was blocked";
             _tcpServer->ignoreIt(idUser);
             return;
         }
@@ -206,10 +211,27 @@ void DapWebControll::rcvAccept(bool accept, int index)
         }else {
             _tcpServer->ignoreIt(index);
         }
-
-
     }
 }
+
+void DapWebControll::parseBlockList(QString str)
+{
+    blockListMutex.lock();
+    blockWebList = str.split(";");
+    blockListMutex.unlock();
+}
+
+bool DapWebControll::isBlocked(QString site)
+{
+    int index;
+
+    blockListMutex.lock();
+    index = blockWebList.indexOf(site);
+    blockListMutex.unlock();
+
+    return index < 0 ? false : true;
+}
+
 
 void DapWebControll::rcvFrontendConnectStatus(bool status)
 {

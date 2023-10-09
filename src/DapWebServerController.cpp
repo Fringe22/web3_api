@@ -1,6 +1,4 @@
 #include "DapWebServerController.h"
-#include <QSettings>
-#include <QRegularExpression>
 
 static quint64 port = 8045;
 
@@ -63,23 +61,6 @@ void DapWebServerController::onReadyRead()
 
     QString request = QUrl::fromPercentEncoding(encodedString);
 
-    // Check site for blocking
-    QRegularExpression regex(R"(Origin: ([a-zA-Z\:\/\-\.]+))");
-    QRegularExpressionMatch match = regex.match(request);
-    QString site = match.captured(1);
-    if(site.isEmpty()) {
-        if(isLoopback(idUser) == true) site = "localhost";
-    }
-
-    // get switch status from gui
-    bool blocked = isBlocked(site);
-    if(blocked == true) {
-        qDebug() << "[blcksites] ignore: " << site;
-        ignoreIt(idUser);
-        return;
-    }
-
-
     if(    request.contains("OPTIONS")
         || request.contains("Access-Control-Request-Method")
         || request.contains("Access-Control-Request-Private-Network"))
@@ -132,26 +113,4 @@ bool DapWebServerController::isLoopback(int clientIndex)
     bool loopback = false;
     if(addr.isLoopback() || addr.isLinkLocal()) loopback = true;
     return loopback;
-}
-
-bool DapWebServerController::isBlocked(QString site)
-{
-    bool found = false;
-
-    // get ban web sites list from gui settings
-    QString orgName = "Cellframe Network";
-    QString appName = DAP_BRAND;
-
-    QSettings guiSettings(orgName, appName);
-    QString value = guiSettings.value("webSites").toString();
-
-    QStringList list = value.split(";");
-    for(int i = 0; i < list.size(); i++) {
-        QStringList parts = list.at(i).split(",");
-        if(parts.size() < 2) continue;
-        if(parts.at(0) != site) continue;
-        return parts.at(1) == "false" ? true : false ;
-    }
-
-    return found;
 }
