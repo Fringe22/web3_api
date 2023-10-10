@@ -58,6 +58,7 @@ void DapWebServerController::onReadyRead()
     int idUser = _socket->socketDescriptor();
 
     QByteArray encodedString = s_tcpSocketList[idUser]->readAll();
+
     QString request = QUrl::fromPercentEncoding(encodedString);
 
     if(    request.contains("OPTIONS")
@@ -97,4 +98,19 @@ void DapWebServerController::sendResponce(QByteArray resp, int clientIndex)
     _socket->flush();
     _socket->close();
     s_tcpSocketList.remove(_socket->socketDescriptor());
+}
+
+void DapWebServerController::ignoreIt(int clientIndex)
+{
+    QTcpSocket *_socket = s_tcpSocketList[clientIndex];
+    s_tcpSocketList.remove(_socket->socketDescriptor());
+    _socket->abort();
+}
+
+bool DapWebServerController::isLoopback(int clientIndex)
+{
+    QHostAddress addr = s_tcpSocketList[clientIndex]->peerAddress();
+    bool loopback = false;
+    if(addr.isLoopback() || addr.isLinkLocal()) loopback = true;
+    return loopback;
 }

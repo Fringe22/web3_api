@@ -14,7 +14,9 @@ class DapWebServerController : public QTcpServer
 public:
     explicit DapWebServerController(QTcpServer *parent = nullptr);
     void sendResponce(QByteArray resp, int clientIndex);
+    void ignoreIt(int clientIndex);
     bool isContainsId(int id){return s_tcpSocketList.contains(id);};
+    bool isLoopback(int clientIndex);
 
 signals:
     void rcvClientRequest(QString req, int clientIndex);

@@ -87,14 +87,31 @@ void DapWebControll::clientRequest(QString req, int idUser)
     }
     else
     {
-        qDebug()<<"request = " << method;
+        // get site name
+        QRegularExpression regex(R"(Origin: ([a-zA-Z\:\/\-\.]+))");
+        QRegularExpressionMatch match = regex.match(req);
+        QString site = match.captured(1);
 
+        if(site.isEmpty()) {
+            if(_tcpServer->isLoopback(idUser) == true)
+                site = "localhost";
+            else {
+                site = "undefined";
+                qDebug() << "Request with unknown site name: " << req;
+            }
+        }
+
+        // check site in the blocklist
+        bool blocked = isBlocked(site);
+        if(blocked == true) {
+            qDebug() << "request from " << site << " was blocked";
+            _tcpServer->ignoreIt(idUser);
+            return;
+        }
 
         if(method == "Connect"){
             if(s_connectFrontendStatus){
-                QRegularExpression regex(R"(Origin: ([a-zA-Z\:\/\-\.]+))");
-                QRegularExpressionMatch match = regex.match(req);
-                emit signalConnectRequest(match.captured(1), idUser);
+                emit signalConnectRequest(site, idUser);
                 return;
             }else{
                 doc = _cmdController->processingResult("bad", "The request cannot be processed. User is offline.");
@@ -192,12 +209,31 @@ void DapWebControll::rcvAccept(bool accept, int index)
             QJsonObject obj;
             obj.insert("id", newId);
             doc = _cmdController->processingResult("ok", "", obj);
-        }else
-            doc = _cmdController->processingResult("bad", "The User declined the request");
-
-        _tcpServer->sendResponce(doc.toJson(), index);
+            _tcpServer->sendResponce(doc.toJson(), index);
+        }else {
+            _tcpServer->ignoreIt(index);
+        }
     }
 }
+
+void DapWebControll::parseBlockList(QString str)
+{
+    blockListMutex.lock();
+    blockWebList = str.split(";");
+    blockListMutex.unlock();
+}
+
+bool DapWebControll::isBlocked(QString site)
+{
+    int index;
+
+    blockListMutex.lock();
+    index = blockWebList.indexOf(site);
+    blockListMutex.unlock();
+
+    return index < 0 ? false : true;
+}
+
 
 void DapWebControll::rcvFrontendConnectStatus(bool status)
 {
