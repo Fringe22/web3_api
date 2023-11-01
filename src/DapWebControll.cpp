@@ -59,15 +59,38 @@ void DapWebControll::clientRequest(QString req, int idUser)
 {
     QJsonDocument doc;
 
-    if(req.split("/?").length() <= 1)
+    QStringList questionList = req.split("/?");
+    if(questionList.length() <= 1)
     {
        qWarning() << "Can't parse request" << req;
        doc = _cmdController->processingResult("bad", "Invalid reqeust");
        _tcpServer->sendResponce(doc.toJson(), idUser);
        return;
     }
+    QString url_string = questionList[1].split(" HTTP")[0];
 
-    QString url_string = req.split("/?")[1].split(" HTTP")[0];
+    /// block fo log
+    {
+       QStringList listForLog = questionList[1].split("\n");
+       QStringList listRequest = url_string.split("&");
+       QString queryLog = "Query:";
+       for(auto& str: listRequest)
+       {
+           if(!str.contains("id"))
+           {
+               queryLog += QString(" " + str);
+           }
+       }
+       qDebug() << queryLog;
+
+       for(auto& str: listForLog)
+       {
+           if(str.contains("Host") || str.contains("User-Agent"))
+           {
+               qDebug() << "Call Details " << str;
+           }
+       }
+    }
 
     QUrlQuery query(url_string);
 
@@ -193,6 +216,18 @@ void DapWebControll::clientRequest(QString req, int idUser)
                 qWarning()<<"Incorrect id";
                 doc = _cmdController->processingResult("bad", "Incorrect id");
             }
+        }
+    }
+    {
+        QJsonObject object = doc.object();
+        if(object.contains("status"))
+        {
+            qDebug() << "Responce method: " + method + " status: " + object["status"].toString();
+        }
+
+        if(object.contains("errorMsg"))
+        {
+            qDebug() << "Responce method: " + method + " errorMsg: " + object["errorMsg"].toString();
         }
     }
     _tcpServer->sendResponce(doc.toJson(), idUser);
