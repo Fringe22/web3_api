@@ -1003,9 +1003,9 @@ QJsonDocument DapCommandController::getOrdersList(QString net, QString direction
     }
 }
 
-QJsonDocument DapCommandController::createOrder(QString net, QString direction, QString srv_uid, QString price, QString unit, QString tokenName,
-                                          QString node_addr, QString tx_cond,QString expires, QString certName,
-                                          QString ext, QString region, QString continent)
+QJsonDocument DapCommandController::createOrder(const QString& net, const QString& direction, const QString& srv_uid, const QString& price, const QString& unit, const QString& tokenName,
+                                          const QString& node_addr, const QString& tx_cond,const QString& expires, const QString& certName,
+                                          const QString& ext, const QString& region, const QString& continent, const QString& units)
 {
     QString command = QString("%1 net_srv -net %2 order create").arg(CLI_PATH).arg(net);
 
@@ -1015,6 +1015,7 @@ QJsonDocument DapCommandController::createOrder(QString net, QString direction, 
     command += QString(" -price_unit %1").arg(unit);
     command += QString(" -price_token %1").arg(tokenName);
     command += QString(" -cert %1").arg(certName);
+    command += QString(" -units %1").arg(units);
 
 
     if(!node_addr.isEmpty())
@@ -1055,7 +1056,8 @@ QJsonDocument DapCommandController::createOrder(QString net, QString direction, 
     return docResult;
 }
 
-QJsonDocument DapCommandController::nodeAdd(QString net, QString nodeAddr, QString ip)
+QJsonDocument DapCommandController::nodeAdd(const QString& net, const QString& nodeAddr,
+                                            const QString& ip, const QString& port)
 {
     QString command = QString("%1 node add").arg(CLI_PATH).arg(net);
 
@@ -1063,6 +1065,7 @@ QJsonDocument DapCommandController::nodeAdd(QString net, QString nodeAddr, QStri
     command += QString(" -addr %1").arg(nodeAddr);
     command += QString(" -cell %1").arg("0x0000000000000001");
     command += QString(" -ipv4 %1").arg(ip);
+    command += QString(" -port %1").arg(port);
 
     QString result = send_cmd(command);
 
@@ -1095,7 +1098,7 @@ QJsonDocument DapCommandController::getNodeIP(QString net, QString nodeAddr, QSt
         QString result = send_cmd(command);
 
         QRegularExpression regular(
-            R"(^node address (\S+)\tcell (\S+)\tipv4 (\S+)\tport: (\S+)\tnumber of links (\S+))", QRegularExpression::MultilineOption);
+            R"(^(\b(?:[0-9A-Fa-f]{4}::){3}[0-9A-Fa-f]{4})(\s*)(\S*)(\s*)(\S*)(\s*)(\S*)(\s*)(.+)   )", QRegularExpression::MultilineOption);
         QRegularExpressionMatchIterator matchItr = regular.globalMatch(result);
 
         QJsonObject obj;
@@ -1138,7 +1141,7 @@ QJsonDocument DapCommandController::getNodeIP(QString net, QString nodeAddr, QSt
             for(const auto &arrItem : qAsConst(arr))
             {
                 QRegularExpression regular(
-                    R"(^node address (\S+)\tcell (\S+)\tipv4 (\S+)\tport: (\S+)\tnumber of links (\S+))", QRegularExpression::MultilineOption);
+                    R"(^(\b(?:[0-9A-Fa-f]{4}::){3}[0-9A-Fa-f]{4})(\s*)(\S*)(\s*)(\S*)(\s*)(\S*)(\s*)(.+)   )", QRegularExpression::MultilineOption);
                 QRegularExpressionMatchIterator matchItr = regular.globalMatch(result);
 
                 QString addr = arrItem.toString();
@@ -1192,7 +1195,7 @@ QJsonDocument DapCommandController::nodeDump(QString net)
     QJsonArray arr;
 
     QRegularExpression regular(
-        R"(^node address (\S+)\tcell (\S+)\tipv4 (\S+)\tport: (\S+)\tnumber of links (\S+))", QRegularExpression::MultilineOption);
+        R"(^(\b(?:[0-9A-Fa-f]{4}::){3}[0-9A-Fa-f]{4})(\s*)(\S*)(\s*)(\S*)(\s*)(\S*)(\s*)(.+)   )", QRegularExpression::MultilineOption);
     QRegularExpressionMatchIterator matchItr = regular.globalMatch(result);
 
     if(matchItr.hasNext())
@@ -1204,10 +1207,10 @@ QJsonDocument DapCommandController::nodeDump(QString net)
             QJsonObject obj;
 
             obj.insert("node address", match.captured(1));
-            obj.insert("cell", match.captured(2));
             obj.insert("ipv4", match.captured(3));
-            obj.insert("port", match.captured(4));
-            obj.insert("number of links", match.captured(5));
+            obj.insert("port", match.captured(5));
+            obj.insert("pinner", match.captured(7));
+            obj.insert("date", match.captured(9));
 
             arr.append(obj);
         }
@@ -1289,19 +1292,13 @@ QJsonDocument DapCommandController::getFee(QString network)
             objValidator.insert("max_fee_coins", match.captured(9).simplified());
             objValidator.insert("max_fee_datoshi", match.captured(10).simplified());
 
-            if(match.captured(12) == "0.0")
-            {
-                objValidator.insert("average_fee_coins", "0.05");
-                objValidator.insert("average_fee_datoshi", "50000000000000000");
-            }
-            else
-            {
-                objValidator.insert("average_fee_coins", match.captured(12).simplified());
-                objValidator.insert("average_fee_datoshi", match.captured(13).simplified());
-            }
+            QString average_fee_coins = match.captured(12);
+            objValidator.insert("average_fee_coins", average_fee_coins == "0.0" ? "0.05" : match.captured(12));
+            objValidator.insert("average_fee_datoshi", average_fee_coins == "0.0" ? "50000000000000000" : match.captured(13));
 
-            objValidator.insert("median_fee_coins", match.captured(15).simplified());
-            objValidator.insert("median_fee_datoshi", match.captured(16).simplified());
+            QString median_fee_coins = match.captured(15);
+            objValidator.insert("median_fee_coins", median_fee_coins == "0.0" ? "0.05" : match.captured(15));
+            objValidator.insert("median_fee_datoshi", median_fee_coins == "0.0" ? "50000000000000000" : match.captured(16));
 
             objValidator.insert("fee_ticker", match.captured(17).simplified());
             objRes.insert("validator_fee", objValidator);

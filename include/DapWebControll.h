@@ -6,6 +6,7 @@
 #include <QMetaEnum>
 #include <QMetaObject>
 #include <QUrlQuery>
+#include <QMutex>
 
 #include <dap_hash.h>
 
@@ -69,11 +70,16 @@ private:
     DapWebServerController * _tcpServer;
     DapCommandController * _cmdController;
 
+    QMutex blockListMutex;
+    QStringList blockWebList;
+    bool isBlocked(QString site);  
+
 signals:
     void signalConnectRequest(QString site, int index);
 
 public slots:
     void rcvAccept(bool accept, int index);
+    void parseBlockList(QString str);
 
     void rcvFrontendConnectStatus(bool status);
     void rcvNodeStatus(QVariant);

@@ -59,15 +59,38 @@ void DapWebControll::clientRequest(QString req, int idUser)
 {
     QJsonDocument doc;
 
-    if(req.split("/?").length() <= 1)
+    QStringList questionList = req.split("/?");
+    if(questionList.length() <= 1)
     {
        qWarning() << "Can't parse request" << req;
        doc = _cmdController->processingResult("bad", "Invalid reqeust");
        _tcpServer->sendResponce(doc.toJson(), idUser);
        return;
     }
+    QString url_string = questionList[1].split(" HTTP")[0];
 
-    QString url_string = req.split("/?")[1].split(" HTTP")[0];
+    /// block fo log
+    {
+       QStringList listForLog = questionList[1].split("\n");
+       QStringList listRequest = url_string.split("&");
+       QString queryLog = "Query:";
+       for(auto& str: listRequest)
+       {
+           if(!str.contains("id"))
+           {
+               queryLog += QString(" " + str);
+           }
+       }
+       qDebug() << queryLog;
+
+       for(auto& str: listForLog)
+       {
+           if(str.contains("Host") || str.contains("User-Agent"))
+           {
+               qDebug() << "Call Details " << str;
+           }
+       }
+    }
 
     QUrlQuery query(url_string);
 
@@ -87,14 +110,31 @@ void DapWebControll::clientRequest(QString req, int idUser)
     }
     else
     {
-        qDebug()<<"request = " << method;
+        // get site name
+        QRegularExpression regex(R"(Origin: ([a-zA-Z\:\/\-\.]+))");
+        QRegularExpressionMatch match = regex.match(req);
+        QString site = match.captured(1);
 
+        if(site.isEmpty()) {
+            if(_tcpServer->isLoopback(idUser) == true)
+                site = "localhost";
+            else {
+                site = "undefined";
+                qDebug() << "Request with unknown site name: " << req;
+            }
+        }
+
+        // check site in the blocklist
+        bool blocked = isBlocked(site);
+        if(blocked == true) {
+            qDebug() << "request from " << site << " was blocked";
+            _tcpServer->ignoreIt(idUser);
+            return;
+        }
 
         if(method == "Connect"){
             if(s_connectFrontendStatus){
-                QRegularExpression regex(R"(Origin: ([a-zA-Z\:\/\-\.]+))");
-                QRegularExpressionMatch match = regex.match(req);
-                emit signalConnectRequest(match.captured(1), idUser);
+                emit signalConnectRequest(site, idUser);
                 return;
             }else{
                 doc = _cmdController->processingResult("bad", "The request cannot be processed. User is offline.");
@@ -105,7 +145,7 @@ void DapWebControll::clientRequest(QString req, int idUser)
             QString walletName, net, addr, value, tokenName, id, hashTx, certType,
                     certName, timeStaking, reinvest, stakeNoBaseFlag = "", srv_uid, unit,
                     categoryCert, direction, price_min, price_max, expires, ext, region, continent,
-                    chain, ip, jsonArray;
+                    chain, ip, jsonArray, port, units;
 
             id              = query.queryItemValue("id");
 
@@ -135,6 +175,8 @@ void DapWebControll::clientRequest(QString req, int idUser)
             chain           = query.queryItemValue("chain");
             ip              = query.queryItemValue("ip");
             jsonArray       = query.queryItemValue("jsonArray");
+            port            = query.queryItemValue("port");
+            units            = query.queryItemValue("units");
 
             if(!s_id.isEmpty() && (s_id.indexOf(id) != -1)){
 
@@ -155,10 +197,10 @@ void DapWebControll::clientRequest(QString req, int idUser)
                 case GetMempoolTxHash:   doc = _cmdController->getMempoolTxHash(net, hashTx); break; //need datum hash
                 case CondTxCreate:       doc = _cmdController->createCondTx(net, tokenName, walletName, certName, value, unit, srv_uid); break;
                 case GetOrdersList:      doc = _cmdController->getOrdersList(net, direction, srv_uid, unit, tokenName, price_min, price_max); break;
-                case CreateOrder:        doc = _cmdController->createOrder(net, direction, srv_uid, value, unit, tokenName, addr, hashTx, expires, certName, ext, region, continent); break;
+                case CreateOrder:        doc = _cmdController->createOrder(net, direction, srv_uid, value, unit, tokenName, addr, hashTx, expires, certName, ext, region, continent, units); break;
                 case GetNodeStatus:      doc = _cmdController->getNodeStatus(); break;
                 case GetVersions:        doc = _cmdController->getVersions(); break;
-                case NodeAdd:            doc = _cmdController->nodeAdd(net, addr, ip); break;
+                case NodeAdd:            doc = _cmdController->nodeAdd(net, addr, ip, port); break;
                 case GetNodeIP:          doc = _cmdController->getNodeIP(net, addr, jsonArray); break;
                 case NodeDump:           doc = _cmdController->nodeDump(net); break;
                 case GetNodeNetState:    doc = _cmdController->getNodeNetState(net); break;
@@ -176,6 +218,18 @@ void DapWebControll::clientRequest(QString req, int idUser)
             }
         }
     }
+    {
+        QJsonObject object = doc.object();
+        if(object.contains("status"))
+        {
+            qDebug() << "Responce method: " + method + " status: " + object["status"].toString();
+        }
+
+        if(object.contains("errorMsg"))
+        {
+            qDebug() << "Responce method: " + method + " errorMsg: " + object["errorMsg"].toString();
+        }
+    }
     _tcpServer->sendResponce(doc.toJson(), idUser);
 }
 
@@ -190,12 +244,31 @@ void DapWebControll::rcvAccept(bool accept, int index)
             QJsonObject obj;
             obj.insert("id", newId);
             doc = _cmdController->processingResult("ok", "", obj);
-        }else
-            doc = _cmdController->processingResult("bad", "The User declined the request");
-
-        _tcpServer->sendResponce(doc.toJson(), index);
+            _tcpServer->sendResponce(doc.toJson(), index);
+        }else {
+            _tcpServer->ignoreIt(index);
+        }
     }
 }
+
+void DapWebControll::parseBlockList(QString str)
+{
+    blockListMutex.lock();
+    blockWebList = str.split(";");
+    blockListMutex.unlock();
+}
+
+bool DapWebControll::isBlocked(QString site)
+{
+    int index;
+
+    blockListMutex.lock();
+    index = blockWebList.indexOf(site);
+    blockListMutex.unlock();
+
+    return index < 0 ? false : true;
+}
+
 
 void DapWebControll::rcvFrontendConnectStatus(bool status)
 {
