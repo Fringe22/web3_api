@@ -437,8 +437,8 @@ QJsonDocument DapCommandController::getTransactions(QString addr, QString net)
 
     //                    qlonglong value = 0;
 
-                uint256_t fee = dap_cvt_str_to_uint256("0");
-                uint256_t value = dap_cvt_str_to_uint256("0");
+                uint256_t fee = dap_uint256_scan_uninteger("0");
+                uint256_t value = dap_uint256_scan_uninteger("0");
                 QString value_str = "";
                 QString feeToken = "";
 
@@ -450,7 +450,7 @@ QJsonDocument DapCommandController::getTransactions(QString addr, QString net)
                     {
                         QString buff = match.captured(3).split("(")[1].split(")")[0];
                         SUM_256_256(fee,
-                            dap_cvt_str_to_uint256(buff.toStdString().data()),
+                            dap_uint256_scan_uninteger(buff.toStdString().data()),
                             &fee);
                         feeToken = match.captured(4);
     //                            fee += match.captured(2).toLongLong();
@@ -465,7 +465,7 @@ QJsonDocument DapCommandController::getTransactions(QString addr, QString net)
     //                            value = match.captured(2).toLongLong();
                         value_str = match.captured(2);
                         QString buff = match.captured(3).split("(")[1].split(")")[0];
-                        value = dap_cvt_str_to_uint256(buff.toStdString().data());
+                        value = dap_uint256_scan_uninteger(buff.toStdString().data());
                     }
 
     //                        qDebug() << match.captured(5) << feeFlags.contains(match.captured(5));
