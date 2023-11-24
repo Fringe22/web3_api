@@ -165,7 +165,11 @@ QJsonDocument DapCommandController::getWallets()
                 QString walletName = match.captured(1);
                 if(BACKUP == match.captured(3)) continue;
                 walletName = walletName.split("\r")[0];
-                jsonArr.append(QJsonValue(walletName));
+
+                QJsonObject tmpObject;
+                tmpObject.insert("name", walletName);
+                tmpObject.insert("status", match.captured(3));
+                jsonArr.append(QJsonValue(std::move(tmpObject)));
             }
             docResult = processingResult("ok", "", jsonArr);
         }else{
