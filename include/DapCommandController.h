@@ -70,6 +70,7 @@ public:
     QJsonDocument getFee(QString net);
     QJsonDocument getListKeys(QString net);
     QJsonDocument getNetId(QString net);
+    QJsonDocument getServiceLimits(const QString& net, const QString& pr_hash, const QString& cl_hash, const QString& srv_uid);
 
 
     QJsonDocument processingResult(QString status, QString errorMsg, QJsonObject data);

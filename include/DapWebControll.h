@@ -50,7 +50,8 @@ public:
         GetNodeNetState,
         GetFee,
         GetListKeys,
-        GetNetId
+        GetNetId,
+        GetServiceLimits
     };
 
 private slots:
