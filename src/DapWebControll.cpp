@@ -145,7 +145,7 @@ void DapWebControll::clientRequest(QString req, int idUser)
             QString walletName, net, addr, value, tokenName, id, hashTx, certType,
                     certName, timeStaking, reinvest, stakeNoBaseFlag = "", srv_uid, unit,
                     categoryCert, direction, price_min, price_max, expires, ext, region, continent,
-                    chain, ip, jsonArray, port, units;
+                    chain, ip, jsonArray, port, units, pr_hash, cl_hash;
 
             id              = query.queryItemValue("id");
 
@@ -177,6 +177,8 @@ void DapWebControll::clientRequest(QString req, int idUser)
             jsonArray       = query.queryItemValue("jsonArray");
             port            = query.queryItemValue("port");
             units            = query.queryItemValue("units");
+            pr_hash         = query.queryItemValue("pr_hash");
+            cl_hash         = query.queryItemValue("cl_hash");
 
             if(!s_id.isEmpty() && (s_id.indexOf(id) != -1)){
 
@@ -207,6 +209,7 @@ void DapWebControll::clientRequest(QString req, int idUser)
                 case GetFee:             doc = _cmdController->getFee(net); break;
                 case GetListKeys:        doc = _cmdController->getListKeys(net); break;
                 case GetNetId:           doc = _cmdController->getNetId(net); break;
+                case GetServiceLimits:   doc = _cmdController->getServiceLimits(net, pr_hash, cl_hash, srv_uid); break;
                 default:
                     qWarning()<<"Unknown request";
                     doc = _cmdController->processingResult("bad", "Unknown request: " + method);

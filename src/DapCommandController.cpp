@@ -1428,3 +1428,50 @@ QJsonDocument DapCommandController::getNetId(QString net)
 
     return docResult;
 }
+
+QJsonDocument DapCommandController::getServiceLimits(const QString& net, const QString& pr_hash, const QString& cl_hash, const QString& srv_uid)
+{
+    QString command = QString("%1 net_srv get_limits -net %2 -srv_uid %3 -provider_pkey_hash %4 -client_pkey_hash %5")
+                        .arg(CLI_PATH)
+                        .arg(net)
+                        .arg(srv_uid)
+                        .arg(pr_hash)
+                        .arg(cl_hash);
+    QString result = send_cmd(command);
+    QJsonDocument docResult;
+    QJsonObject objRes;
+
+    bool isBadData = false;
+
+    QRegularExpression regularSEC(R"(SEC: (\S+))");
+    QRegularExpressionMatch matchSEC = regularSEC.match(result);
+    if(matchSEC.hasMatch())
+    {
+        objRes.insert("SEC", matchSEC.captured(1));
+    }
+    else
+    {
+        isBadData = true;
+    }
+
+    QRegularExpression regularBYTES(R"(BYTES: (\S+))");
+    QRegularExpressionMatch matchBYTES = regularBYTES.match(result);
+    if(matchBYTES.hasMatch())
+    {
+        objRes.insert("BYTES", matchBYTES.captured(1));
+    }
+    else
+    {
+        isBadData = true;
+    }
+
+    if(isBadData)
+    {
+        docResult = processingResult("bad", result);
+    }
+    else
+    {
+        docResult = processingResult("ok", "", objRes);
+    }
+    return docResult;
+}
