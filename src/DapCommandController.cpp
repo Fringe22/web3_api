@@ -344,7 +344,7 @@ QJsonDocument DapCommandController::sendTransaction(QString walletName, QString 
         rx.indexIn(resultTx, 0);
 
         if(rx.cap(1) == "Ok"){
-            QRegExp rxHash("tx_hash=0x(\\w+)");
+            QRegExp rxHash("tx_hash = 0x(\\w+)");
             rxHash.indexIn(resultTx, 0);
             res.insert("transfer", rx.cap(1));
             res.insert("hash", rxHash.cap(1));
@@ -1263,7 +1263,7 @@ QJsonDocument DapCommandController::createCondTx(QString net, QString tokenName,
     if(!result.isEmpty())
     {
         if(result.contains("succefully")){
-            QRegularExpression regular(R"(hash=(\w+))");
+            QRegularExpression regular(R"(hash = (\w+))");
             QRegularExpressionMatch match = regular.match(result);
             obj.insert("hash", match.captured(1).simplified());
             docResult = processingResult("ok", "", obj);
