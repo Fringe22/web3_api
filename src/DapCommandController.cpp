@@ -1183,7 +1183,7 @@ QJsonDocument DapCommandController::stakeLockTake(QString walletName, QString ne
 
 QJsonDocument DapCommandController::getMempoolTxHash(QString net, QString hash)
 {
-    QString command = QString("%1 mempool_check -datum %2 -net %3")
+    QString command = QString("%1 mempool check -datum %2 -net %3")
             .arg(CLI_PATH).arg(hash).arg(net);
 
     QString result = send_cmd(command);
@@ -1193,11 +1193,53 @@ QJsonDocument DapCommandController::getMempoolTxHash(QString net, QString hash)
 
     if(!result.isEmpty())
     {
-        if(result.contains("is present"))
-            docResult = processingResult("ok", "", result);
+//    hash: 0x49CC0598C7B744EB037C54445DFD5901CD4A81CA7EE6AF5C10F6666131577992
+//    net: KelVPN
+//    chain: main
+//    find: true
+//    source: mempool
+
+        QMap<QString,bool> testItems = {
+            {"hash", false},
+            {"find", false}
+        };
+
+        auto list = result.split("\n");
+        for(auto& str: list)
+        {
+            str = str.trimmed();
+            if(str.isEmpty())
+            {
+                continue;
+            }
+            if(str.contains("atom"))
+            {
+                break;
+            }
+            auto strList = str.split(':');
+            obj.insert(strList[0], strList[1]);
+            if(testItems.contains(strList[0]))
+            {
+                testItems[strList[0]] = true;
+            }
+        }
+
+        int count = testItems.size();
+        for(const auto& item: testItems)
+        {
+            if(item)
+            {
+                count--;
+            }
+        }
+
+        if(count == 0)
+            docResult = processingResult("ok", "", obj);
         else
             docResult = processingResult("bad", result);
-    }else{
+    }
+    else
+    {
         docResult = processingResult("bad", QString("Node is offline"));
     }
 
