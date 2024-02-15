@@ -31,6 +31,33 @@ class DapCommandController : public QObject
 {
     Q_OBJECT
 
+    // for tx_history
+    struct HistoryData
+    {
+        HistoryData() = default;
+        HistoryData(const QString& status, const QString& value, const QString& token, const QString& direction, const QString& address)
+            : status(status), value(value), token(token), direction(direction), address(address)
+        {}
+        QString status = "";
+        QString value = "";
+        QString token = "";
+        QString direction = "";
+        QString address = "";
+    };
+
+    enum typeHistoryData
+    {
+        STATE_LOCK = 0,
+        VALIDATOR,
+        NET,
+        EMISSION,
+        NULL_ADDR,
+        SOME_SERVICE_PAY,
+        BASE,
+        REWARD,
+        FEE_REWARD
+    };
+    // for tx_history - end
 public:
     explicit DapCommandController(QString nodeStatus, QObject * parent = nullptr);
 

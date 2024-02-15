@@ -344,7 +344,7 @@ QJsonDocument DapCommandController::sendTransaction(QString walletName, QString 
         rx.indexIn(resultTx, 0);
 
         if(rx.cap(1) == "Ok"){
-            QRegExp rxHash("tx_hash=0x(\\w+)");
+            QRegExp rxHash("tx_hash = 0x(\\w+)");
             rxHash.indexIn(resultTx, 0);
             res.insert("transfer", rx.cap(1));
             res.insert("hash", rxHash.cap(1));
@@ -373,130 +373,458 @@ QJsonDocument DapCommandController::getTransactions(QString addr, QString net)
     QJsonArray txHistory;
     QSet<QString> hashSet;
 
+    const QRegularExpression REGULAR_HISTORY_BEGIN = QRegularExpression(R"(status: (\S+))");
+    const QRegularExpression REGULAR_NETWORK = QRegularExpression(R"(Network: (\S+) \((\S+)\) (\S+) Addr: (\S+))");
+
+    const QMap<QString, QString> TYPES_SERVICE_TRANSACTION = {{"DAP_CHAIN_TX_OUT_COND_SUBTYPE_SRV_STAKE_POS_DELEGATE", " Service stake pos delegate"}
+                                                              ,{"DAP_CHAIN_TX_OUT_COND_SUBTYPE_SRV_XCHANGE", "Service exchange,"}
+                                                              ,{"DAP_CHAIN_TX_OUT_COND_SUBTYPE_SRV_PAY", "Service pay"}};
+    const QString REWARD_HISTORY = "reward";
+    const QRegularExpression REGULAR_WALLET_ADDRESS = QRegularExpression(R"([a-zA-Z0-9]{64})");
+    const QString TYPE_M_TRANSACTION = "DAP_CHAIN_TX_OUT_COND_SUBTYPE_SRV_STAKE_LOCK";
+    const QString TYPE_COMMISSION = "DAP_CHAIN_TX_OUT_COND_SUBTYPE_FEE";
+
+    const QString DATA_KEY = "date";                    // - date transaction
+    const QString DATE_TO_SECS_KEY = "date_to_secs";    // - time transaction
+    const QString TX_HASH_KEY = "tx_hash";
+    const QString TX_STATUS_KEY = "tx_status";
+    const QString STATUS_KEY = "status";
+    const QString NETWORK_KEY = "network";
+    const QString WALLET_NAME_KEY = "wallet_name";
+    const QString ATOM_KEY = "atom";
+    const QString FEE_KEY = "fee";                      // - - commission validator
+    const QString FEE_NET_KEY = "fee_net";              // - commission for network
+    const QString FEE_TOKEN_KEY = "fee_token";          // - token type for fee
+    const QString M_VALUE_KEY = "m_value";
+    const QString M_TOKEN = "m_token";
+    const QString DIRECTION_KEY = "direction";
+    const QString VALUE_KEY = "value";                  // - main value
+    const QString TOKEN_KEY = "token";                  // - - token type
+    const QString ADDRESS_KEY = "address";
+    const QString M_DIRECTION_KEY = "m_direction";
+
+    struct NetCommissionInfo
+    {
+        QString address = "";
+        QString value = "";
+        QString tokenName = "";
+    };
+
+    auto parseNetCommissionInfo = [=](const QString& str) -> NetCommissionInfo
+    {
+        auto match = REGULAR_NETWORK.match(str);
+
+        if(!match.hasMatch())
+        {
+            qWarning() << "[DapGetAllWalletHistoryCommand] There may have been changes in the signature for the net commision";
+            return NetCommissionInfo();
+        }
+        NetCommissionInfo result;
+        result.value = match.captured(1);
+        result.tokenName = match.captured(3);
+        result.address = match.captured(4);
+        return result;
+    };
+
+    QString walletAddr = "";
+    auto netInfo = parseNetCommissionInfo(send_cmd(QString("%1 net -net %2 get fee").arg(CLI_PATH).arg(net)));
     if(!result.isEmpty())
     {
-        QSet<QString> feeFlags = {"DAP_CHAIN_TX_OUT_COND_SUBTYPE_FEE",
-                                  "DAP_CHAIN_TX_OUT_COND_SUBTYPE_FEE_STAKE"};
 
-        QRegularExpression regular(
-            R"(^(\S+) TX hash (\S+) (.+)\n\t(.+)\n\t)", QRegularExpression::MultilineOption);
-        QRegularExpressionMatchIterator matchItr = regular.globalMatch(result);
-
-        if(matchItr.hasNext())
+        QRegularExpression regularAddr(R"(address: (\S+))");
+        QRegularExpressionMatch matchAddr = regularAddr.match(result);
+        if (!matchAddr.hasMatch())
         {
-            while (matchItr.hasNext())
+            qWarning() << "Can't parse addr" << result;
+            docResult = processingResult("bad", QString("Can't parse addr"));
+        }
+        else
+        {
+            walletAddr = matchAddr.captured(1);
+        }
+        QStringList historyList = result.split("\n");
+        // empty tx history
+        if(!(historyList.size() > 1 && historyList[1].contains("empty")))
+        {
+            int size = historyList.size();
+
+            QJsonObject txHeader;
+
+            auto getStatus = [](const QString& command) -> QString
             {
-                /*
-                 * * ---- header block ----
-                 * 1 - tx_status (ACCEPTED | DECLINED)
-                 * 2 - tx_hash
-                 * 3 - atom
-                 * 4 - network
-                 * 5 - wallet_name
-                 * 6 - date
-                 * 7 - date_to_secs
-                 * 8 - address
-                 * 9 - status
-                 * 10 - value
-                 * 11 - token
-                 * 12 - direction
-                 * 13 - fee
-                 */
-                QRegularExpressionMatch match = matchItr.next();
+                return command == "send" ? "Sent" : "Received";
+            };
 
-                QString tx_hash = match.captured(2);
+            bool isHashDouble = false;
 
-                if (hashSet.contains(tx_hash))
-                    continue;
-                else
-                    hashSet.insert(tx_hash);
+            QMap<typeHistoryData, HistoryData> dataTransaction;
 
-                QJsonObject txHeader;
+            auto setData = [&](){
 
-                QDateTime date = QDateTime::fromString(match.captured(4));
-                qint64 date_to_secs = date.toSecsSinceEpoch();
+                // Using these keys, we set options for filling in the history
+                bool isStateLock = dataTransaction.contains(typeHistoryData::STATE_LOCK);
+                bool isValidator = dataTransaction.contains(typeHistoryData::VALIDATOR);
+                bool isNet = dataTransaction.contains(typeHistoryData::NET);
+                bool isEmission = dataTransaction.contains(typeHistoryData::EMISSION);
+                bool isNullAddr = dataTransaction.contains(typeHistoryData::NULL_ADDR);
+                bool isBase = dataTransaction.contains(typeHistoryData::BASE);
+                bool isServicePay = dataTransaction.contains(typeHistoryData::SOME_SERVICE_PAY);
+                bool isReward = dataTransaction.contains(typeHistoryData::REWARD);
+                bool isRewardFee = dataTransaction.contains(typeHistoryData::FEE_REWARD);
 
-                txHeader.insert("tx_status", match.captured(1));
-                txHeader.insert("tx_hash", tx_hash);
-                txHeader.insert("atom", match.captured(3).split("(")[1].split(")")[0].remove("atom "));
-                txHeader.insert("network", net);
-                txHeader.insert("wallet_addr", addr);
-                txHeader.insert("date", date.toString("yyyy-MM-dd"));
-                txHeader.insert("date_to_secs", QString::number(date_to_secs));
 
-                int posDataBegin = match.capturedEnd();
-                int posDataEnd = result.indexOf("TX hash", posDataBegin);
-
-                if (posDataEnd < 0)
-                    posDataEnd = result.length();
-
-                QString data = result.mid(posDataBegin-2,
-                                          posDataEnd - posDataBegin + 2);
-
-                QRegularExpression regularData(
-                    R"(\n\t(recv|send) (\S+) (\S+) (\S+) (\S+) (\S+))", QRegularExpression::MultilineOption);
-                QRegularExpressionMatchIterator matchItrData = regularData.globalMatch(data);
-
-    //                    qlonglong fee = 0;
-
-    //                    qlonglong value = 0;
-
-                uint256_t fee = dap_uint256_scan_uninteger("0");
-                uint256_t value = dap_uint256_scan_uninteger("0");
-                QString value_str = "";
-                QString feeToken = "";
-
-                while (matchItrData.hasNext())
+                if(isReward)
                 {
-                    QRegularExpressionMatch match = matchItrData.next();
+                    txHeader.insert(VALUE_KEY, dataTransaction[typeHistoryData::REWARD].value);
+                    txHeader.insert(TOKEN_KEY, dataTransaction[typeHistoryData::REWARD].token);
+                    txHeader.insert(ADDRESS_KEY, "Reward");
+                    txHeader.insert(STATUS_KEY, getStatus(dataTransaction[typeHistoryData::REWARD].status));
+                    txHeader.insert(DIRECTION_KEY, dataTransaction[typeHistoryData::REWARD].direction);
+                }
 
-                    if (feeFlags.contains(match.captured(6)))
+                if(isRewardFee)
+                {
+                    txHeader.insert(FEE_KEY, dataTransaction[typeHistoryData::FEE_REWARD].value);
+                    txHeader.insert(FEE_TOKEN_KEY, dataTransaction[typeHistoryData::REWARD].token);
+                }
+
+                if(isStateLock)
+                {
+                    txHeader.insert(VALUE_KEY, dataTransaction[typeHistoryData::STATE_LOCK].value);
+                    txHeader.insert(TOKEN_KEY, dataTransaction[typeHistoryData::STATE_LOCK].token);
+                    txHeader.insert(ADDRESS_KEY, "Stake lock");
+                    txHeader.insert(STATUS_KEY, getStatus(dataTransaction[typeHistoryData::STATE_LOCK].status));
+                    txHeader.insert(DIRECTION_KEY, dataTransaction[typeHistoryData::STATE_LOCK].direction);
+                }
+
+                if(isNet)
+                {
+                    txHeader.insert(FEE_NET_KEY, dataTransaction[typeHistoryData::NET].value);
+                }
+
+                if(isValidator)
+                {
+                    txHeader.insert(FEE_TOKEN_KEY, dataTransaction[typeHistoryData::VALIDATOR].token);
+                    txHeader.insert(FEE_KEY, dataTransaction[typeHistoryData::VALIDATOR].value);
+                }
+
+                if(isValidator && !isStateLock && !isEmission && !isNullAddr && !isBase && !isServicePay)
+                {
+                    txHeader.insert(STATUS_KEY, "Unknown");
+                }
+                else if(isEmission && isStateLock)
+                {
+                    txHeader.insert(M_VALUE_KEY, dataTransaction[typeHistoryData::EMISSION].value);
+                    txHeader.insert(M_DIRECTION_KEY, dataTransaction[typeHistoryData::EMISSION].direction);
+                    txHeader.insert(M_TOKEN, dataTransaction[typeHistoryData::EMISSION].token);
+                }
+                else if (!isBase && isEmission)
+                {
+                    txHeader.insert(VALUE_KEY, dataTransaction[typeHistoryData::EMISSION].value);
+                    txHeader.insert(DIRECTION_KEY, dataTransaction[typeHistoryData::EMISSION].direction);
+                    txHeader.insert(ADDRESS_KEY, "emission");
+                    txHeader.insert(TOKEN_KEY, dataTransaction[typeHistoryData::EMISSION].token);
+                    txHeader.insert(STATUS_KEY, getStatus(dataTransaction[typeHistoryData::EMISSION].status));
+                }
+
+                if(isServicePay)
+                {
+                    txHeader.insert(VALUE_KEY, dataTransaction[typeHistoryData::SOME_SERVICE_PAY].value);
+                    txHeader.insert(TOKEN_KEY, dataTransaction[typeHistoryData::SOME_SERVICE_PAY].token);
+                    txHeader.insert(ADDRESS_KEY, TYPES_SERVICE_TRANSACTION[dataTransaction[typeHistoryData::SOME_SERVICE_PAY].address]);
+                    txHeader.insert(STATUS_KEY, getStatus(dataTransaction[typeHistoryData::SOME_SERVICE_PAY].status));
+                    txHeader.insert(DIRECTION_KEY, dataTransaction[typeHistoryData::SOME_SERVICE_PAY].direction);
+                }
+
+                if(!isBase && !isEmission && !isStateLock && isNullAddr)
+                {
+                    txHeader.insert(VALUE_KEY, dataTransaction[typeHistoryData::NULL_ADDR].value);
+                    txHeader.insert(DIRECTION_KEY, dataTransaction[typeHistoryData::NULL_ADDR].direction);
+                    txHeader.insert(TOKEN_KEY, dataTransaction[typeHistoryData::NULL_ADDR].token);
+                    txHeader.insert(STATUS_KEY, getStatus(dataTransaction[typeHistoryData::NULL_ADDR].status));
+                }
+                if(!isBase && !isEmission && isStateLock && isNullAddr)
+                {
+                    txHeader.insert(M_VALUE_KEY, dataTransaction[typeHistoryData::NULL_ADDR].value);
+                    txHeader.insert(M_DIRECTION_KEY, dataTransaction[typeHistoryData::NULL_ADDR].direction);
+                    txHeader.insert(M_TOKEN, dataTransaction[typeHistoryData::NULL_ADDR].token);
+                }
+
+                if(isBase)
+                {
+                    txHeader.insert(STATUS_KEY, getStatus(dataTransaction[typeHistoryData::BASE].status));
+                    txHeader.insert(VALUE_KEY, dataTransaction[typeHistoryData::BASE].value);
+                    txHeader.insert(ADDRESS_KEY, dataTransaction[typeHistoryData::BASE].address);
+                    txHeader.insert(DIRECTION_KEY, dataTransaction[typeHistoryData::BASE].direction);
+                    txHeader.insert(TOKEN_KEY, dataTransaction[typeHistoryData::BASE].token);
+                }
+
+                dataTransaction.clear();
+
+                if(txHeader.contains(TX_HASH_KEY) && !txHeader[TX_HASH_KEY].toString().isEmpty())
+                {
+                    txHistory.append(txHeader);
+                }
+            };
+
+            enum MainTypeHistoryData
+            {
+                HASH = 0,
+                ATOM_HASH,
+                TX_CREATED,
+                NULL_MAIN_DATA
+            };
+
+            QVector<QPair<QRegularExpression, MainTypeHistoryData>> mainResultToData = {{QRegularExpression(R"(^hash: (\S+))"), MainTypeHistoryData::HASH}
+                                                                                        ,{QRegularExpression(R"(^atom_hash: (\S+))"), MainTypeHistoryData::ATOM_HASH}
+                                                                                        ,{QRegularExpression(R"(^tx_created: (.+))"), MainTypeHistoryData::TX_CREATED}};
+
+
+            auto getMainData = [&mainResultToData](const QString& str) -> QPair<MainTypeHistoryData, QString>
+            {
+                for(const auto& regular: mainResultToData)
+                {
+                    if(str.contains(regular.first))
                     {
-                        QString buff = match.captured(3).split("(")[1].split(")")[0];
-                        SUM_256_256(fee,
-                            dap_uint256_scan_uninteger(buff.toStdString().data()),
-                            &fee);
-                        feeToken = match.captured(4);
-    //                            fee += match.captured(2).toLongLong();
+                        QRegularExpressionMatch match = regular.first.match(str);
+                        return {regular.second, match.captured(1)};
+                    }
+                }
+                return {MainTypeHistoryData::NULL_MAIN_DATA, QString()};
+            };
+
+            enum TypeHistoryData
+            {
+                TX_TYPE = 0,
+                COINS,
+                TOKEN,
+                ADDRESS,
+                NULL_DATA
+            };
+
+            QVector<QPair<QRegularExpression, TypeHistoryData>> resultToData = {{QRegularExpression(R"(tx_type: (\S+))"), TypeHistoryData::TX_TYPE}
+                                                                                ,{QRegularExpression(R"(coins: (\S+))"), TypeHistoryData::COINS}
+                                                                                ,{QRegularExpression(R"(token: (\S+))"), TypeHistoryData::TOKEN}
+                                                                                ,{QRegularExpression(R"(address: (\S+))"), TypeHistoryData::ADDRESS}};
+
+
+            auto getData = [&resultToData](const QString& str) -> QPair<TypeHistoryData, QString>
+            {
+                for(const auto& regular: resultToData)
+                {
+                    if(str.contains(regular.first))
+                    {
+                        QRegularExpressionMatch match = regular.first.match(str);
+                        return {regular.second, match.captured(1)};
+                    }
+                }
+                return {TypeHistoryData::NULL_DATA, QString()};
+            };
+
+            auto getHistoryData = [&](const QStringList& list, int& currentIndex) -> HistoryData
+            {
+                bool isStart = false;
+                int size = list.size();
+
+                HistoryData result;
+                while(size > currentIndex)
+                {
+                    QString currStr = list[currentIndex].trimmed();
+                    if(currStr.isEmpty() && isStart)
+                    {
+                        return result;
+                    }
+                    auto data = getData(currStr);
+                    switch (data.first)
+                    {
+                    case TypeHistoryData::TX_TYPE:
+                    {
+                        result.status = data.second;
+                        result.direction = data.second == "send" ? "to" : "from";
+                        isStart = true;
+                    }
+                    break;
+                    case TypeHistoryData::ADDRESS:
+                        result.address = data.second;
+                        break;
+                    case TypeHistoryData::COINS:
+                        result.value = data.second;
+                        break;
+                    case TypeHistoryData::TOKEN:
+                        result.token = data.second;
+                        break;
+                    default:
+                        break;
+                    }
+
+                    currentIndex++;
+                }
+
+                return result;
+            };
+
+
+            bool isMainDataGetting = true;
+            bool isStart = false;
+            for(int i = 0; i < size; i++)
+            {
+                QString currentStr = historyList[i].trimmed();
+
+                if(currentStr.isEmpty())
+                {
+                    continue;
+                }
+                else if(currentStr.contains(REGULAR_HISTORY_BEGIN))
+                {
+                    isMainDataGetting = true;
+                    isStart = true;
+                    if(!txHeader.isEmpty())
+                    {
+                        setData();
+                        txHeader = QJsonObject();
+                    }
+                    QRegularExpressionMatch match = REGULAR_HISTORY_BEGIN.match(historyList[i]);
+
+                    txHeader.insert(TX_STATUS_KEY, match.captured(1));
+                    txHeader.insert(NETWORK_KEY, net);
+                    txHeader.insert(WALLET_NAME_KEY, walletAddr);
+                    txHeader.insert(VALUE_KEY, "0.0");
+                    txHeader.insert(TOKEN_KEY, netInfo.tokenName);
+                    txHeader.insert(FEE_TOKEN_KEY, netInfo.tokenName);
+                    txHeader.insert(FEE_KEY, "0.0");
+                    txHeader.insert(FEE_NET_KEY, "0.0");
+                    txHeader.insert(M_VALUE_KEY, "0.0");
+
+                }
+                else if(isMainDataGetting && isStart)
+                {
+                    if(currentStr.contains("data:") )
+                    {
+                        isMainDataGetting = false;
+                        continue;
+                    }
+                    auto currentParam = getMainData(currentStr);
+
+                    switch (currentParam.first)
+                    {
+                    case MainTypeHistoryData::HASH:
+                    {
+                        txHeader.insert(TX_HASH_KEY, currentParam.second);
+                        if(hashSet.contains(currentParam.second))
+                        {
+                            isHashDouble = true;
+                            continue;
+                        }
+                        else
+                        {
+                            hashSet.insert(currentParam.second);
+                            isHashDouble = false;
+                        }
+                    }
+                    break;
+                    case MainTypeHistoryData::ATOM_HASH:
+                        txHeader.insert(ATOM_KEY, currentParam.second);
+                        break;
+                    case MainTypeHistoryData::TX_CREATED:
+                    {
+                        QDateTime date = QDateTime::fromString(currentParam.second);
+                        qint64 dateToSecs = date.toSecsSinceEpoch();
+                        txHeader.insert(DATA_KEY, date.toString("yyyy-MM-dd"));
+                        txHeader.insert(DATE_TO_SECS_KEY, QString::number(dateToSecs));
+                    }
+                    break;
+                    default:
+                        break;
+                    }
+                }
+                else if(!isMainDataGetting && isStart)
+                {
+                    HistoryData data = getHistoryData(historyList, i);
+                    if(data.address == REWARD_HISTORY)
+                    {
+                        if(!dataTransaction.contains(typeHistoryData::REWARD))
+                        {
+                            dataTransaction.insert(typeHistoryData::REWARD, data);
+                        }
+                    }
+                    else if(data.address == TYPE_COMMISSION)
+                    {
+                        if(!dataTransaction.contains(typeHistoryData::VALIDATOR))
+                        {
+                            dataTransaction.insert(typeHistoryData::VALIDATOR, data);
+                        }
+                    }
+                    else if (data.address == TYPE_M_TRANSACTION)
+                    {
+                        if(!dataTransaction.contains(typeHistoryData::STATE_LOCK))
+                        {
+
+                            dataTransaction.insert(typeHistoryData::STATE_LOCK, data);
+                        }
+                    }
+                    else if (data.address.contains(REGULAR_WALLET_ADDRESS))
+                    {
+                        // Network commission
+                        if(data.address == netInfo.address)
+                        {
+                            if(!dataTransaction.contains(typeHistoryData::NET))
+                            {
+                                dataTransaction.insert(typeHistoryData::NET, data);
+                            }
+                        }
+                        else
+                        {
+                            if(!dataTransaction.contains(typeHistoryData::BASE))
+                            {
+                                dataTransaction.insert(typeHistoryData::BASE, data);
+                            }
+                        }
+                    }
+                    else if (data.address == "null")
+                    {
+                        if(!dataTransaction.contains(typeHistoryData::NULL_ADDR))
+                        {
+                            dataTransaction.insert(typeHistoryData::NULL_ADDR, data);
+                        }
+                    }
+                    else if (data.address ==  "emission")
+                    {
+                        if(!dataTransaction.contains(typeHistoryData::EMISSION))
+                        {
+                            dataTransaction.insert(typeHistoryData::EMISSION, data);
+                        }
                     }
                     else
                     {
-                        txHeader.insert("address", match.captured(6));
-                        txHeader.insert("status", match.captured(1) == "send" ? "Sent" : "Received");
-    //                            txHeader.insert("value", match.captured(2));
-                        txHeader.insert("token", match.captured(4));
-                        txHeader.insert("direction", match.captured(5));
-    //                            value = match.captured(2).toLongLong();
-                        value_str = match.captured(2);
-                        QString buff = match.captured(3).split("(")[1].split(")")[0];
-                        value = dap_uint256_scan_uninteger(buff.toStdString().data());
+                        for(const QString& key: TYPES_SERVICE_TRANSACTION.keys())
+                        {
+                            if(data.address == key)
+                            {
+                                if(!dataTransaction.contains(typeHistoryData::SOME_SERVICE_PAY))
+                                {
+                                    dataTransaction.insert(typeHistoryData::SOME_SERVICE_PAY, data);
+                                }
+                            }
+                        }
                     }
-
-    //                        qDebug() << match.captured(5) << feeFlags.contains(match.captured(5));
-
                 }
-
-                SUM_256_256(value, fee, &value);
-
-                txHeader.insert("value", dap_chain_balance_to_coins(value));
-                txHeader.insert("fee", dap_chain_balance_to_coins(fee));
-                txHeader.insert("fee_token", feeToken);
-    //                    txHeader.insert("value", QString::number(value+fee));
-    //                    txHeader.insert("fee", QString::number(fee));
-
-    //                    qDebug() << "txHeader" << txHeader;
-
-    //                    historyObj.append(txHeader);
-
-                txHistory.append(txHeader);
             }
-            docResult = processingResult("ok", "", txHistory);
-        }else{
-            docResult = processingResult("bad", QString(result));
+            setData();
         }
-    }else{
+        if(!txHistory.isEmpty())
+        {
+            docResult = processingResult("ok", "", txHistory);
+        }
+        else
+        {
+            docResult = processingResult("ok", "History is empty");
+        }
+    }
+    else
+    {
         docResult = processingResult("bad", QString("Node is offline"));
     }
+
     return docResult;
 }
 
@@ -843,7 +1171,7 @@ QJsonDocument DapCommandController::stakeLockTake(QString walletName, QString ne
 
 QJsonDocument DapCommandController::getMempoolTxHash(QString net, QString hash)
 {
-    QString command = QString("%1 mempool_check -datum %2 -net %3")
+    QString command = QString("%1 mempool check -datum %2 -net %3")
             .arg(CLI_PATH).arg(hash).arg(net);
 
     QString result = send_cmd(command);
@@ -853,11 +1181,53 @@ QJsonDocument DapCommandController::getMempoolTxHash(QString net, QString hash)
 
     if(!result.isEmpty())
     {
-        if(result.contains("is present"))
-            docResult = processingResult("ok", "", result);
+//    hash: 0x49CC0598C7B744EB037C54445DFD5901CD4A81CA7EE6AF5C10F6666131577992
+//    net: KelVPN
+//    chain: main
+//    find: true
+//    source: mempool
+
+        QMap<QString,bool> testItems = {
+            {"hash", false},
+            {"find", false}
+        };
+
+        auto list = result.split("\n");
+        for(auto& str: list)
+        {
+            str = str.trimmed();
+            if(str.isEmpty())
+            {
+                continue;
+            }
+            if(str.contains("atom"))
+            {
+                break;
+            }
+            auto strList = str.split(':');
+            obj.insert(strList[0], strList[1]);
+            if(testItems.contains(strList[0]))
+            {
+                testItems[strList[0]] = true;
+            }
+        }
+
+        int count = testItems.size();
+        for(const auto& item: testItems)
+        {
+            if(item)
+            {
+                count--;
+            }
+        }
+
+        if(count == 0)
+            docResult = processingResult("ok", "", obj);
         else
             docResult = processingResult("bad", result);
-    }else{
+    }
+    else
+    {
         docResult = processingResult("bad", QString("Node is offline"));
     }
 
@@ -923,7 +1293,7 @@ QJsonDocument DapCommandController::createCondTx(QString net, QString tokenName,
     if(!result.isEmpty())
     {
         if(result.contains("succefully")){
-            QRegularExpression regular(R"(hash=(\w+))");
+            QRegularExpression regular(R"(hash = (\w+))");
             QRegularExpressionMatch match = regular.match(result);
             obj.insert("hash", match.captured(1).simplified());
             docResult = processingResult("ok", "", obj);
