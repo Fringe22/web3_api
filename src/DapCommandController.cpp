@@ -149,36 +149,61 @@ QJsonDocument DapCommandController::getWallets()
     QString command = QString("%1 wallet list")
             .arg(CLI_PATH);
 
-    QString result = send_cmd(command);
-    QJsonDocument docResult;
-
-    if(!result.isEmpty())
+    auto result = send_cmd(command);
+    if(result.isEmpty())
     {
+        return processingResult("bad", "", QString("Node is offline"));
+    }
+    auto list = result.split('\n');
+    auto regularWallet = QRegularExpression(R"(Wallet: (\S+).dwallet)");
+    auto regularStatus = QRegularExpression(R"(status: (.+))");
+    QString walletName;
+    QJsonDocument docResult;
+    QJsonArray jsonArr;
+    for(auto& str: list)
+    {
+        str = str.trimmed();
+        if(str.isEmpty())
+        {
+            continue;
+        }
 
-        QJsonArray jsonArr;
-
-        QRegularExpression rx(REGULAR_WALLET_ACTIVE, QRegularExpression::MultilineOption);
-        QRegularExpressionMatchIterator itr = rx.globalMatch(result);
-        if(itr.hasNext()){
-            while (itr.hasNext()){
-                QRegularExpressionMatch match = itr.next();
-                QString walletName = match.captured(1);
-                if(BACKUP == match.captured(3)) continue;
-                walletName = walletName.split("\r")[0];
-
+        auto matchWalletName = regularWallet.match(str);
+        if(matchWalletName.hasMatch())
+        {
+            walletName = matchWalletName.captured(1);
+            continue;
+        }
+        if(!walletName.isEmpty())
+        {
+            auto matchStatus = regularStatus.match(str);
+            if(matchStatus.hasMatch())
+            {
+                QString status = matchStatus.captured(1);
+                if(status == "protected-incative")
+                {
+                    status = "non-Active";
+                }
+                else if(status == "protected-active")
+                {
+                    status = "Active";
+                }
+                else if(status == "unprotected")
+                {
+                    status = "";
+                }
+                else
+                {
+                    continue;
+                }
                 QJsonObject tmpObject;
                 tmpObject.insert("name", walletName);
-                tmpObject.insert("status", match.captured(3));
+                tmpObject.insert("status", status);
                 jsonArr.append(QJsonValue(std::move(tmpObject)));
             }
-            docResult = processingResult("ok", "", jsonArr);
-        }else{
-            qWarning() << "Can't parse result" << result.simplified();
-            docResult = processingResult("bad", "Can't parse result. " + result);
         }
-    }else{
-        docResult = processingResult("bad", "", QString("Node is offline"));
     }
+    docResult = processingResult("ok", "", jsonArr);
     return docResult;
 }
 
@@ -194,67 +219,45 @@ QJsonDocument DapCommandController::getNetworks()
     QStringList list;
 
     if (!result.contains("Socket connection err") &&
-        result.contains("Networks:"))
+        result.contains("networks:"))
     {
-        result.remove(' ');
-        result.remove('\r');
-        result.remove('\t');
-        result.remove("Networks:");
-        if(!(result.isEmpty() || result.isNull() || result.contains('\'')))
+        auto list = result.split('\n');
+        for(int i = 0; i < list.size(); i++)
         {
-            list = result.split('\n', QString::SkipEmptyParts);
-            for(int i = 0; i < list.length(); i++)
-                jsonArr.append(list[i]);
+            if(list[i].contains("networks:"))
+            {
+                auto nets = list[i+1].split(',');
+                for(auto net: nets)
+                {
+                    jsonArr.append(net.trimmed());
+                }
+            }
         }
-    }
-    else
-        qWarning() << "Net list ERROR! Result:" << result;
-
-    if (!list.isEmpty())
-    {
-
         docResult = processingResult("ok", "", jsonArr);
     }
     else
     {
-        qWarning() << "Can't parse result" << result;
+        qWarning() << "Net list ERROR! Result:" << result;
         docResult = processingResult("bad", "Can't parse result. " + result);
     }
+
     return docResult;
 }
 
 QJsonDocument DapCommandController::getDataWallets(QString walletName)
 {
-    QString command = QString("%1 net list")
-            .arg(CLI_PATH);
-    QString result = send_cmd(command);
+    auto docList = getNetworks();
+    auto objNetList = docList.object();
+    auto netArray = objNetList["data"].toArray();
 
     QStringList netlist;
-    QJsonDocument docResult;
     QJsonArray arrObj;
 
-    if (!result.contains("Socket connection err") &&
-        result.contains("Networks:"))
-    {
-        result.remove(' ');
-        result.remove('\r');
-        result.remove('\t');
-        result.remove("Networks:");
-        if(!(result.isEmpty() || result.isNull() || result.contains('\'')))
-            netlist = result.split('\n', QString::SkipEmptyParts);
-    }
-    else
-        qWarning() << "Net list ERROR! Result:" << result;
 
-    if (netlist.isEmpty())
+    for (const auto& netValue: netArray)
     {
-        qWarning() << "Can't parse result" << result;
-        docResult = processingResult("bad", "Can't parse result. " + result);
-        return docResult;
-    }
+        QString net = netValue.toString();
 
-    for (QString net: netlist)
-    {
         QString command = QString("%1 wallet info -w %2 -net %3")
                 .arg(CLI_PATH)
                 .arg(walletName)
@@ -262,56 +265,83 @@ QJsonDocument DapCommandController::getDataWallets(QString walletName)
 
         QString result = send_cmd(command);
 
-#ifdef Q_OS_WIN
-        QRegularExpression regex(R"(wallet: (\S+)\r\naddr: (\S+)\r\nnetwork: (\S+)\r\nbalance:)");
-        QRegularExpression regex2(R"(wallet: (\S+)\r\naddr: (\S+)\r\nnetwork: (\S+)\r\nbalance: (\S+))");
-#else
-        QRegularExpression regex(R"(wallet: (\S+)\naddr: (\S+)\nnetwork: (\S+)\nbalance: (\S+))");
-        QRegularExpression regex2(R"(wallet: (\S+)\naddr: (\S+)\nnetwork: (\S+)\nbalance:)");
-#endif
-        QRegularExpressionMatch match = regex.match(result).hasMatch()?regex.match(result): regex2.match(result);
+        auto list = result.split('\n');
 
-        if (!match.hasMatch()){
-            qWarning() << "Can't parse result" << result;
-            QString str = QString("Can't parse result. Wallet name: %1 . %2").arg("' " + walletName + " '").arg(result);
-            return docResult = processingResult("bad", str);
-        }else{
-            QString addr, balance;
-            addr = match.captured(2);
-            balance = match.captured(4);
-            QJsonArray arrJson;
+        auto getValue = [](const QString& str) ->QString
+        {
+            auto value = str.trimmed().split(": ");
+            if(value.size() != 2)
+            {
+                qWarning() << "The data output format has changed";
+                return QString();
+            }
+            return value[1].trimmed();
+        };
 
-            if(balance != "0"){
-                QRegularExpression balanceRegex1(R"((\d+.\d+) \((\d+)\) (\w+))");
-                QRegularExpression balanceRegex2(R"((\d+.) \((\d+)\) (\w+))");
-                QRegularExpressionMatchIterator matchIt1 = balanceRegex1.globalMatch(result);
-                QRegularExpressionMatchIterator matchIt2 = balanceRegex2.globalMatch(result);
-                QRegularExpressionMatchIterator matchIt = matchIt1.hasNext() ? matchIt1 : matchIt2;
-                while (matchIt.hasNext()){
-                    QRegularExpressionMatch match = matchIt.next();
+        QString walletName, address, networkName;
+        QString coins, datoshi, token;
+        QJsonArray arrJson;
+        for(auto& str: list)
+        {
+            if(str.contains("wallet:"))
+            {
+                walletName = getValue(str);
+            }
+            else if(str.contains("addr:"))
+            {
+                address = getValue(str);
+            }
+            else if(str.contains("network:"))
+            {
+                networkName = getValue(str);
+            }
+            else
+            {
+                if(str.contains("coins:"))
+                {
+                    coins = getValue(str);
+                }
+                else if(str.contains("datoshi:"))
+                {
+                    datoshi = getValue(str);
+                }
+                else if(str.contains("token:"))
+                {
+                    token = getValue(str);
+                }
+
+                if(!token.isEmpty() && !coins.isEmpty() && !datoshi.isEmpty())
+                {
                     auto data = QJsonObject({
-                        qMakePair(QString("balance"),    QJsonValue(match.captured(1))),
-                        qMakePair(QString("datoshi"),    QJsonValue(match.captured(2))),
-                        qMakePair(QString("tokenName"),  QJsonValue(match.captured(3))),
+                        qMakePair(QString("balance"),    QJsonValue(coins)),
+                        qMakePair(QString("datoshi"),    QJsonValue(datoshi)),
+                        qMakePair(QString("tokenName"),  QJsonValue(token)),
                     });
                     arrJson.push_back(data);
+
+                    token.clear();
+                    coins.clear();
+                    datoshi.clear();
                 }
-            }else{
-                auto data = QJsonObject({
-                    qMakePair(QString("balance"),   QJsonValue(balance)),
-                    qMakePair(QString("datoshi"),   QJsonValue("0")),
-                    qMakePair(QString("tokenName"), QJsonValue("0")),
-                });
-                arrJson.push_back(data);
             }
-            QJsonObject obj;
-            obj.insert("network", net);
-            obj.insert("address", addr);
-            obj.insert("tokens", arrJson);
-            arrObj.push_back(obj);
         }
+        if(!token.isEmpty() || !coins.isEmpty() || !datoshi.isEmpty())
+        {
+            qWarning() << "There are problems when parsing tokens";
+        }
+
+        if(networkName.isEmpty() || address.isEmpty())
+        {
+            return processingResult("bad", result);
+        }
+
+        QJsonObject obj;
+        obj.insert("network", networkName);
+        obj.insert("address", address);
+        obj.insert("tokens", arrJson);
+        arrObj.push_back(obj);
     }
-    return docResult = processingResult("ok", "", arrObj);
+    return processingResult("ok", "", arrObj);
 }
 
 QJsonDocument DapCommandController::sendTransaction(QString walletName, QString to, QString value, QString tokenName, QString net)
@@ -412,17 +442,48 @@ QJsonDocument DapCommandController::getTransactions(QString addr, QString net)
 
     auto parseNetCommissionInfo = [=](const QString& str) -> NetCommissionInfo
     {
-        auto match = REGULAR_NETWORK.match(str);
-
-        if(!match.hasMatch())
-        {
-            qWarning() << "[DapGetAllWalletHistoryCommand] There may have been changes in the signature for the net commision";
-            return NetCommissionInfo();
-        }
+        auto list = str.split("\n");
         NetCommissionInfo result;
-        result.value = match.captured(1);
-        result.tokenName = match.captured(3);
-        result.address = match.captured(4);
+
+        const QString VALIDATOR_TEXT = "validators:";
+
+        auto getValue = [](QString& str) -> QString
+        {
+            auto tmpList = str.trimmed().split(":");
+            if(tmpList.size() != 2)
+            {
+                qWarning() << "There are problems in the output. string: " << str;
+                return QString();
+            }
+            return tmpList[1].trimmed();
+        };
+
+        bool isValidator = false;
+
+        for(int i = 0; i < list.size(); i++)
+        {
+            if(!isValidator)
+            {
+                if(list[i].contains(VALIDATOR_TEXT))
+                {
+                    isValidator = true;
+                    break;
+                }
+                else if(list[i].contains("coins:"))
+                {
+                    result.value = getValue(list[i]);
+                }
+                else if(list[i].contains("ticker:"))
+                {
+                    result.tokenName = getValue(list[i]);
+                }
+                else if(list[i].contains("addr:"))
+                {
+                    result.address = getValue(list[i]);
+                }
+            }
+        }
+
         return result;
     };
 
@@ -840,13 +901,11 @@ QJsonDocument DapCommandController::getLedgetTxHash(QString hash, QString net)
 
     if(!result.isEmpty())
     {
-        if(result.contains("transaction: hash:") || result.contains("transaction: (emit) hash:") || result.contains("transaction: hash")){
-            obj.insert("string", result.simplified());
-            docResult = processingResult("ok", "", obj);
-        }else{
-            docResult = processingResult("bad", result);
-        }
-    }else{
+        obj.insert("string", result.simplified());
+        docResult = processingResult("ok", "", obj);
+    }
+    else
+    {
         docResult = processingResult("bad", QString("Node is offline"));
     }
 
@@ -1605,24 +1664,18 @@ QJsonDocument DapCommandController::getFee(QString network)
 
     if(network == "all")
     {
-        QString command = QString("%1 net list").arg(CLI_PATH);
-
-        QString result = send_cmd(command);
-
-        if (!result.contains("Socket connection err") &&
-            result.contains("Networks:"))
+        auto docList = getNetworks();
+        auto objNetList = docList.object();
+        auto netArray = objNetList["data"].toArray();
+        for (const auto& netValue: netArray)
         {
-            result.remove(' ');
-            result.remove('\r');
-            result.remove('\t');
-            result.remove("Networks:");
-            if(!(result.isEmpty() || result.isNull() || result.contains('\'')))
-                netList = result.split('\n', QString::SkipEmptyParts);
+            netList.append(netValue.toString());
         }
-        else
+
+        if (netList.isEmpty())
         {
-            qWarning() << "Net list ERROR! Result:" << result;
-            docResult = processingResult("bad", result);
+            qWarning() << "Net list ERROR! Result:";
+            docResult = processingResult("bad", "Net list ERROR! Result:");
             return docResult;
         }
     }
@@ -1630,57 +1683,139 @@ QJsonDocument DapCommandController::getFee(QString network)
         netList.append(network);
 
     QJsonObject feeNetworks;
-
     for(const QString &net : qAsConst(netList))
     {
         QString command = QString("%1 net -net %2 get fee").arg(CLI_PATH).arg(net);
-        QString result = send_cmd(command);
+        QString respond = send_cmd(command);
 
+
+        auto list = respond.split("\n");
+
+        const QString NET_TEXT = "network:";
+        const QString MIN_TEXT = "min:";
+        const QString MAX_TEXT = "max:";
+        const QString AVEREGE_TEXT = "average:";
+        const QString MEDIAN_TEXT = "median:";
+        const QString VALIDATOR_TEXT = "validators:";
+
+        auto getValue = [](QString& str) -> QString
+        {
+            auto tmpList = str.trimmed().split(":");
+            if(tmpList.size() != 2)
+            {
+                qWarning() << "There are problems in the output. string: " << str;
+                return QString();
+            }
+            return tmpList[1].trimmed();
+        };
 
         QJsonObject objRes;
+        QJsonObject objNet;
+        QJsonObject objValidator;
+        bool isValidator = false;
 
-        //TODO: need add serrvice fee, but it not completed
-
-        QRegularExpression regular(
-            R"(Fees on (.+) network:\r?\n\t Network: (.+) \((.+)\) (.+) Addr: (.+)\r?\nValidator fee: \r?\n\t MIN: (.+) \((.+)\) (.+)\r?\n\t MAX: (.+) \((.+)\) (.+)\r?\n\t Average: (.+) \((.+)\) (.+) \r?\n\t Median: (.+) \((.+)\) (.+) )");
-        QRegularExpressionMatch match = regular.match(result);
-
-        objRes.insert("network", net);
-    //    qDebug()<< match.lastCapturedIndex();
-
-        if(match.hasMatch() && match.lastCapturedIndex() == 17)
+        for(int i = 0; i < list.size(); i++)
         {
-            QJsonObject objNet;
-
-            objNet.insert("fee_coins", match.captured(2).simplified());
-            objNet.insert("fee_datoshi", match.captured(3).simplified());
-            objNet.insert("fee_ticker", match.captured(4).simplified());
-            objNet.insert("fee_addr", match.captured(5).simplified());
-
-            objRes.insert("network_fee", objNet);
-
-            QJsonObject objValidator;
-
-            objValidator.insert("min_fee_coins", match.captured(6).simplified());
-            objValidator.insert("min_fee_datoshi", match.captured(7).simplified());
-            objValidator.insert("max_fee_coins", match.captured(9).simplified());
-            objValidator.insert("max_fee_datoshi", match.captured(10).simplified());
-
-            QString average_fee_coins = match.captured(12);
-            objValidator.insert("average_fee_coins", average_fee_coins == "0.0" ? "0.05" : match.captured(12));
-            objValidator.insert("average_fee_datoshi", average_fee_coins == "0.0" ? "50000000000000000" : match.captured(13));
-
-            QString median_fee_coins = match.captured(15);
-            objValidator.insert("median_fee_coins", median_fee_coins == "0.0" ? "0.05" : match.captured(15));
-            objValidator.insert("median_fee_datoshi", median_fee_coins == "0.0" ? "50000000000000000" : match.captured(16));
-
-            objValidator.insert("fee_ticker", match.captured(17).simplified());
-            objRes.insert("validator_fee", objValidator);
-
-            feeNetworks.insert(net, objRes);
+            if(!isValidator)
+            {
+                if(list[i].contains(VALIDATOR_TEXT))
+                {
+                    isValidator = true;
+                }
+                else if(list[i].contains("coins:"))
+                {
+                    objNet.insert("fee_coins", getValue(list[i]));
+                }
+                else if(list[i].contains("balance:"))
+                {
+                    objNet.insert("fee_datoshi", getValue(list[i]));
+                }
+                else if(list[i].contains("ticker:"))
+                {
+                    objNet.insert("fee_ticker", getValue(list[i]));
+                }
+                else if(list[i].contains("addr:"))
+                {
+                    objNet.insert("fee_addr", getValue(list[i]));
+                }
+            }
+            else
+            {
+                if(list[i].contains("token:"))
+                {
+                    objValidator.insert("fee_ticker", getValue(list[i]));
+                }
+                else if(list[i].contains(MIN_TEXT) || list[i].contains(MAX_TEXT)
+                         || list[i].contains(AVEREGE_TEXT) || list[i].contains(MEDIAN_TEXT))
+                {
+                    QString head = list[i];
+                    QString datoshi,coins;
+                    //NetworkSpace::ValidatorItem item;
+                    i++;
+                    if(list[i].contains("coin:"))
+                    {
+                        coins = getValue(list[i]);
+                    }
+                    else
+                    {
+                        qWarning() << "There are problems in the output. string: " << list[i];
+                        continue;
+                    }
+                    i++;
+                    if(list[i].contains("balance:"))
+                    {
+                        datoshi = getValue(list[i]);
+                    }
+                    else
+                    {
+                        qWarning() << "There are problems in the output. string: " << list[i];
+                        continue;
+                    }
+                    QString datoshiHead, coinsHead;
+                    if(head.contains(MIN_TEXT))
+                    {
+                        coinsHead = "min_fee_coins";
+                        datoshiHead = "min_fee_datoshi";
+                    }
+                    else if(head.contains(MAX_TEXT))
+                    {
+                        coinsHead = "max_fee_coins";
+                        datoshiHead = "max_fee_datoshi";
+                    }
+                    else if(head.contains(AVEREGE_TEXT))
+                    {
+                        coinsHead = "average_fee_coins";
+                        datoshiHead = "average_fee_datoshi";
+                        if(coins == "0.0" || coins.isEmpty())
+                        {
+                            coins = "0.05";
+                            datoshi = "50000000000000000";
+                        }
+                    }
+                    else if(head.contains(MEDIAN_TEXT))
+                    {
+                        coinsHead = "median_fee_coins";
+                        datoshiHead = "median_fee_datoshi";
+                        if(coins == "0.0" || coins.isEmpty())
+                        {
+                            coins = "0.05";
+                            datoshi = "50000000000000000";
+                        }
+                    }
+                    else
+                    {
+                        return docResult = processingResult("bad", respond);
+                    }
+                    objValidator.insert(coinsHead, coins);
+                    objValidator.insert(datoshiHead, datoshi);
+                }
+            }
         }
-        else
-            return docResult = processingResult("bad", result);
+        objRes.insert("network", net);
+        objRes.insert("network_fee", objNet);
+        objRes.insert("validator_fee", objValidator);
+
+        feeNetworks.insert(net, objRes);
     }
 
     if(!feeNetworks.isEmpty())
@@ -1693,33 +1828,70 @@ QJsonDocument DapCommandController::getFee(QString network)
 QJsonDocument DapCommandController::getNodeNetState(QString net)
 {
     QString command = QString("%1 net -net %2 get status").arg(CLI_PATH).arg(net);
-    QString result = send_cmd(command);
+    QString respond = send_cmd(command);
 
-    QJsonDocument docResult;
+    if(respond.isEmpty())
+    {
+        return processingResult("bad", "", "Problems with the node, there is no answer");
+    }
 
-    QRegularExpression rx(R"***(^Network "(\S+)" has state (\S+) \(target state (\S*)\), .*cur node address ([A-F0-9]{4}::[A-F0-9]{4}::[A-F0-9]{4}::[A-F0-9]{4}))***");
-    QRegularExpressionMatch match = rx.match(result);
-    if (!match.hasMatch()) {
-        return docResult = processingResult("bad", "", result);
+    auto getValue = [](const QString& str) ->QString
+    {
+        auto value = str.trimmed().split(": ");
+        if(value.size() != 2)
+        {
+            qWarning() << "The data output format has changed";
+            return QString();
+        }
+        return value[1].trimmed();
+    };
+    auto list = respond.split('\n');
+
+    QString target, current, address, activeLinks, links;
+
+    for(auto& str: list)
+    {
+        if(str.contains("current_addr:"))
+        {
+            address = getValue(str);
+        }
+        else if(str.contains("active:"))
+        {
+            activeLinks = getValue(str);
+        }
+        else if(str.contains("total:"))
+        {
+            links = getValue(str);
+        }
+        else if(str.contains("current:"))
+        {
+            current = getValue(str);
+        }
+        else if(str.contains("target:"))
+        {
+            target = getValue(str);
+        }
+    }
+
+    if(address.isEmpty() ||
+        activeLinks.isEmpty() ||
+        links.isEmpty() ||
+        current.isEmpty() ||
+        target.isEmpty())
+    {
+        qWarning() << "There are problems in the output";
+        return processingResult("bad", "", respond);
     }
 
     QJsonObject resultObj({
-                                {"state"              , match.captured(2)},
-                                {"target_state"       , match.captured(3)},
-                                {"node_address"       , match.captured(4)}
-                            });
+        {"state"              , current},
+        {"target_state"       , target},
+        {"node_address"       , address},
+        {"active_links_count" , activeLinks},
+        {"links_count"        , links}
+    });
 
-    // ---------- Links count ----------------
-    QRegularExpression rxLinks(R"(\), active links (\d+) from (\d+),)");
-    match = rxLinks.match(result);
-    if (!match.hasMatch()) {
-        return docResult = processingResult("ok", "", resultObj);
-    }
-
-    resultObj.insert("active_links_count", match.captured(1));
-    resultObj.insert("links_count"       , match.captured(2));
-
-    return docResult = processingResult("ok", "", resultObj);
+    return processingResult("ok", "", resultObj);
 }
 
 QJsonDocument DapCommandController::getListKeys(QString net)
@@ -1785,21 +1957,41 @@ QJsonDocument DapCommandController::getNetId(QString net)
     QJsonDocument docResult;
     QJsonObject objRes;
 
-    QRegularExpression regular(R"(has id (\S+))");
-    QRegularExpressionMatch match = regular.match(result);
-
-    if(match.hasMatch())
+    auto list = result.split('\n');
+    auto getValue = [](const QString& str) ->QString
     {
-        objRes.insert("network", net);
-        objRes.insert("id", match.captured(1).simplified());
-
-        docResult = processingResult("ok", "", objRes);
+        auto value = str.trimmed().split(": ");
+        if(value.size() != 2)
+        {
+            qWarning() << "The data output format has changed";
+            return QString();
+        }
+        return value[1].trimmed();
+    };
+    QString network, id;
+    for(const auto& str: list)
+    {
+        if(str.contains("network"))
+        {
+            network = getValue(str);
+        }
+        else if(str.contains("id"))
+        {
+            id = getValue(str);
+        }
     }
-    else
+
+    if(network.isEmpty() || id.isEmpty())
     {
         docResult = processingResult("bad", result);
     }
+    else
+    {
+        objRes.insert("network", network);
+        objRes.insert("id", id);
 
+        docResult = processingResult("ok", "", objRes);
+    }
     return docResult;
 }
 
