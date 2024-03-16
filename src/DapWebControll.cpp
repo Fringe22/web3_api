@@ -249,7 +249,8 @@ void DapWebControll::rcvAccept(bool accept, int index)
             doc = _cmdController->processingResult("ok", "", obj);
             _tcpServer->sendResponce(doc.toJson(), index);
         }else {
-            _tcpServer->ignoreIt(index);
+            auto docResult = _cmdController->processingResult("bad", "Connection denied.");
+            _tcpServer->sendResponce(docResult.toJson(), index);
         }
     }
 }
