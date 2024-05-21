@@ -307,7 +307,7 @@ void DapWebControllerForService::clientRequest(QString req, int idUser)
                     args << net << addr << ip << port;
                     break;
                 case GetServiceLimits:
-                    args << net << pr_hash << cl_hash << srv_uid;
+                    args << net << srv_uid << pr_hash << cl_hash;
                     break;
 
                 default:
