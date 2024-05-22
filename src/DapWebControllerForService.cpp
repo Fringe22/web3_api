@@ -163,14 +163,20 @@ void DapWebControllerForService::clientRequest(QString req, int idUser)
         }
 
         if(method == "Connect"){
-            if(s_connectFrontendStatus){
+            if(s_connectFrontendStatus)
+            {
+                qDebug() << "[Web3] Sending a signal to gui.";
                 emit signalConnectRequest(site, idUser);
                 return;
-            }else{
+            }
+            else
+            {
                 doc = _cmdController->processingResult("bad", "The request cannot be processed. User is offline.");
                 return;
             }
-        }else{
+        }
+        else
+        {
 
             QString walletName, net, addr, value, tokenName, id, hashTx, certType,
                 certName, timeStaking, reinvest, stakeNoBaseFlag = "", srv_uid, unit,
@@ -329,7 +335,7 @@ void DapWebControllerForService::clientRequest(QString req, int idUser)
             }
         }
     }
-
+    qDebug() << "[Web3] There's been some kind of mistake.";
     {
         QJsonObject object = doc.object();
         if(object.contains("status"))
