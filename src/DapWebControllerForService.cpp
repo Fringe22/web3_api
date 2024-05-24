@@ -122,7 +122,7 @@ void DapWebControllerForService::clientRequest(QString req, int idUser)
         }
     }
 
-    QUrlQuery query(url_string);
+    QUrlQuery query(url_string.replace("%", " "));
 
     QString method = query.queryItemValue("method");
 
