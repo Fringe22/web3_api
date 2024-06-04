@@ -98,6 +98,10 @@ void DapWebControllerForService::clientRequest(QString req, int idUser)
         return;
     }
     QString url_string = questionList[1].split(" HTTP")[0];
+    if(questionList[0].trimmed() != "GET")
+    {
+        return;
+    }
 
     /// block fo log
     {
