@@ -96,7 +96,7 @@ void DapWebControll::clientRequest(QString req, int idUser)
 
     QString method = query.queryItemValue("method");
 
-    QStringList list = req.split("\n", QString::SkipEmptyParts);
+    QStringList list = req.split("\n", Qt::SkipEmptyParts);
 
     if(query.isEmpty())
     {
@@ -287,9 +287,9 @@ void DapWebControll::rcvNodeStatus(QVariant nodeStatus)
     {
         if(it.key()=="connect_state")
         {
-            if(it.value().toString() == QAbstractSocket::SocketState::ConnectedState)
+            if(it.value().toString() == QString::number(QAbstractSocket::SocketState::ConnectedState))
                 s_nodeStatus = "Online";
-            else if(it.value().toString() == QAbstractSocket::SocketState::ConnectingState)
+            else if(it.value().toString() == QString::number(QAbstractSocket::SocketState::ConnectingState))
                 s_nodeStatus = "Connecting";
             else
                 s_nodeStatus = "Offline";

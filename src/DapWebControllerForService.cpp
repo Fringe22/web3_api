@@ -130,7 +130,7 @@ void DapWebControllerForService::clientRequest(QString req, int idUser)
 
     QString method = query.queryItemValue("method");
 
-    QStringList list = req.split("\n", QString::SkipEmptyParts);
+    QStringList list = req.split("\n", Qt::SkipEmptyParts);
 
     if(query.isEmpty())
     {

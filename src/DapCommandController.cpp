@@ -1,4 +1,5 @@
 #include "DapCommandController.h"
+#include <QRegExp>
 
 #ifdef __ANDROID__
 #include "qandroidfunctions.h"
@@ -1320,7 +1321,7 @@ QJsonDocument DapCommandController::getVersions()
     if(result.contains("cellframe-node version"))
     {
         result = result.split("version")[1];
-        result = result.split('\n', QString::SkipEmptyParts).first().trimmed();
+        result = result.split('\n', Qt::SkipEmptyParts).first().trimmed();
         obj.insert("cellframe-node", result);
     }
     else
