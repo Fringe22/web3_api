@@ -136,11 +136,13 @@ void DapWebControllerForService::clientRequest(QString req, int idUser)
     {
         qWarning() << "[Web3] Empty request" << list.at(0);
         doc = _cmdController->processingResult("ok", "","Empty request. That is all right. I am here.");
+        _tcpServer->sendResponce(doc.toJson(), idUser);
     }
     else if (method.isEmpty())
     {
         qWarning() << "[Web3] Method not specified" << list.at(0);
         doc = _cmdController->processingResult("bad", "","You must specify the method");
+        _tcpServer->sendResponce(doc.toJson(), idUser);
     }
     else
     {
