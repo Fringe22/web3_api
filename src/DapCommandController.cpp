@@ -1401,34 +1401,51 @@ QJsonDocument DapCommandController::getOrdersList(QString net, QString direction
 
             resultSplit.removeAt(0);
 
-            for(QString data : resultSplit)
-            {
-                QStringList dataList = data.split("\n");
+//            for(QString data : resultSplit)
+//            {
+//                QStringList dataList = data.split("\n");
 
-                QJsonObject obj;
-                obj.insert("hash",dataList[0].remove(" ==").simplified());
-                dataList.removeAt(0);
+//                QJsonObject obj;
+//                obj.insert("hash",dataList[0].remove(" ==").simplified());
+//                dataList.removeAt(0);
 
-                for(QString str : dataList)
-                {
-                    str.remove("\r");
-                    str.remove(" ");
-                    if(str.isEmpty())
-                        continue;
+//                for(QString str : dataList)
+//                {
+//                    str.remove("\r");
+//                    str.remove(" ");
+//                    if(str.isEmpty())
+//                        continue;
 
-                    if(str.contains("node_addr"))
-                    {
-                        str.remove("node_addr:");
-                        obj.insert("node_addr",str);
-                    }
-                    else
-                    {
-                        QStringList data = str.split(":");
-                        obj.insert(data[0],data[1]);
-                    }
-                }
-                arrOrders.append(obj);
+//                    if(str.contains("node_addr"))
+//                    {
+//                        str.remove("node_addr:");
+//                        obj.insert("node_addr",str);
+//                    }
+//                    else
+//                    {
+//                        QStringList data = str.split(":");
+//                        obj.insert(data[0],data[1]);
+//                    }
+//                }
+//                arrOrders.append(obj);
+//            }
+            QFile file("generated_nodes_900.json");
+            if (!file.open(QIODevice::ReadOnly)) {
+               return processingResult("bad", QString("the file could not be read"));
+
             }
+
+            // Читаем данные из файла
+            QByteArray jsonData = file.readAll();
+
+            file.close();
+            QJsonDocument jsonDoc = QJsonDocument::fromJson(jsonData);
+            if (jsonDoc.isNull()) {
+                return processingResult("bad", QString("Error reading JSON data"));
+            }
+
+            arrOrders = jsonDoc.array();
+
             return docResult = processingResult("ok", "", arrOrders);
         }
     }else{
