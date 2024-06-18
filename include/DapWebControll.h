@@ -17,8 +17,6 @@ class DapWebControll : public QObject
 {
     Q_OBJECT
     Q_ENUMS(Commands)
-    QMetaObject MetaObject;
-    QMetaEnum MetaEnum;
 
 public:
     explicit DapWebControll(QObject *parent = nullptr);
@@ -51,18 +49,30 @@ public:
         GetFee,
         GetListKeys,
         GetNetId,
-        GetServiceLimits
+        GetServiceLimits,
+        VotingCreate,
+        VotingVote,
+        VotingList,
+        VotingDump
     };
 
-private slots:
-  void clientRequest(QString req, int clientIndex);
+public slots:
+    void rcvAccept(bool accept, int index);
+    void parseBlockList(QString str);
 
-private:
+    void rcvFrontendConnectStatus(bool status);
+    void rcvNodeStatus(QVariant);
+
+protected slots:
+    virtual void clientRequest(QString req, int clientIndex);
+
+protected:
     QString getRandomString();
     QString getNewId();
 
-private:
-
+protected:
+    QMetaObject MetaObject;
+    QMetaEnum MetaEnum;
     bool s_connectFrontendStatus;
     QString s_nodeStatus;
 
@@ -77,13 +87,6 @@ private:
 
 signals:
     void signalConnectRequest(QString site, int index);
-
-public slots:
-    void rcvAccept(bool accept, int index);
-    void parseBlockList(QString str);
-
-    void rcvFrontendConnectStatus(bool status);
-    void rcvNodeStatus(QVariant);
 
 };
 
