@@ -187,40 +187,50 @@ void DapWebControllerForService::clientRequest(QString req, int idUser)
             QString walletName, net, addr, value, tokenName, id, hashTx, certType,
                 certName, timeStaking, reinvest, stakeNoBaseFlag = "", srv_uid, unit,
                 categoryCert, direction, price_min, price_max, expires, ext, region, continent,
-                chain, ip, jsonArray, port, units, pr_hash, cl_hash;
+                chain, ip, jsonArray, port, units, pr_hash, cl_hash, question, voteOptions, expire, maxVotesCount,
+                delegatedKeyRequired, voteChangingAllowed, optionIdx;
 
-            id              = query.queryItemValue("id");
+            id                      = query.queryItemValue("id");
 
-            walletName      = query.queryItemValue("walletName").isEmpty() ? query.queryItemValue("nameWallet")
+            walletName              = query.queryItemValue("walletName").isEmpty() ? query.queryItemValue("nameWallet")
                                                                       : query.queryItemValue("walletName");
-            addr            = query.queryItemValue("toAddr").isEmpty() ? query.queryItemValue("addr")
+            addr                    = query.queryItemValue("toAddr").isEmpty() ? query.queryItemValue("addr")
                                                             : query.queryItemValue("toAddr");
-            net             = query.queryItemValue("net");
-            value           = query.queryItemValue("value");
-            tokenName       = query.queryItemValue("tokenName");
-            hashTx          = query.queryItemValue("hashTx");
-            certType        = query.queryItemValue("certType");
-            certName        = query.queryItemValue("certName");
-            timeStaking     = query.queryItemValue("timeStaking");
-            reinvest        = query.queryItemValue("reinvest");
-            stakeNoBaseFlag = query.queryItemValue("-no_base_tx");
-            srv_uid         = query.queryItemValue("srv_uid");
-            unit            = query.queryItemValue("unit");
-            categoryCert    = query.queryItemValue("categoryCert");
-            direction       = query.queryItemValue("direction");
-            price_min       = query.queryItemValue("price_min");
-            price_max       = query.queryItemValue("price_max");
-            expires         = query.queryItemValue("expires");
-            ext             = query.queryItemValue("ext");
-            region          = query.queryItemValue("region");
-            continent       = query.queryItemValue("continent");
-            chain           = query.queryItemValue("chain");
-            ip              = query.queryItemValue("ip");
-            jsonArray       = query.queryItemValue("jsonArray");
-            port            = query.queryItemValue("port");
-            units           = query.queryItemValue("units");
-            pr_hash         = query.queryItemValue("pr_hash");
-            cl_hash         = query.queryItemValue("cl_hash");
+            net                     = query.queryItemValue("net");
+            value                   = query.queryItemValue("value");
+            tokenName               = query.queryItemValue("tokenName");
+            hashTx                  = query.queryItemValue("hashTx");
+            certType                = query.queryItemValue("certType");
+            certName                = query.queryItemValue("certName");
+            timeStaking             = query.queryItemValue("timeStaking");
+            reinvest                = query.queryItemValue("reinvest");
+            stakeNoBaseFlag         = query.queryItemValue("-no_base_tx");
+            srv_uid                 = query.queryItemValue("srv_uid");
+            unit                    = query.queryItemValue("unit");
+            categoryCert            = query.queryItemValue("categoryCert");
+            direction               = query.queryItemValue("direction");
+            price_min               = query.queryItemValue("price_min");
+            price_max               = query.queryItemValue("price_max");
+            expires                 = query.queryItemValue("expires");
+            ext                     = query.queryItemValue("ext");
+            region                  = query.queryItemValue("region");
+            continent               = query.queryItemValue("continent");
+            chain                   = query.queryItemValue("chain");
+            ip                      = query.queryItemValue("ip");
+            jsonArray               = query.queryItemValue("jsonArray");
+            port                    = query.queryItemValue("port");
+            units                   = query.queryItemValue("units");
+            pr_hash                 = query.queryItemValue("pr_hash");
+            cl_hash                 = query.queryItemValue("cl_hash");
+
+            question                = query.queryItemValue("question");
+            voteOptions             = query.queryItemValue("voteOptions");
+            expire                  = query.queryItemValue("expire");
+            maxVotesCount           = query.queryItemValue("maxVotesCount");
+            delegatedKeyRequired    = query.queryItemValue("delegatedKeyRequired");
+            voteChangingAllowed     = query.queryItemValue("voteChangingAllowed");
+
+            optionIdx               = query.queryItemValue("optionIdx");
 
             if(!s_id.isEmpty() && (s_id.indexOf(id) != -1))
             {
@@ -339,6 +349,78 @@ void DapWebControllerForService::clientRequest(QString req, int idUser)
                     break;
                 case GetServiceLimits:
                     args << net << srv_uid << pr_hash << cl_hash;
+                    break;
+                case VotingCreate:
+                {
+                    QStringList resultParams;
+                    resultParams.append("net");
+                    resultParams.append(net);
+
+                    resultParams.append("walletName");
+                    resultParams.append(walletName);
+
+                    resultParams.append("question");
+                    resultParams.append(question);
+
+                    resultParams.append("voteOptions");
+                    resultParams.append(voteOptions);
+
+                    if(!expire.isEmpty())
+                    {
+                        resultParams.append("expire");
+                        resultParams.append(expire);
+                    }
+
+                    if(!maxVotesCount.isEmpty())
+                    {
+                        resultParams.append("maxVotesCount");
+                        resultParams.append(maxVotesCount);
+                    }
+
+                    if(!delegatedKeyRequired.isEmpty())
+                    {
+                        resultParams.append("delegatedKeyRequired");
+                        resultParams.append(delegatedKeyRequired);
+                    }
+
+                    if(!voteChangingAllowed.isEmpty())
+                    {
+                        resultParams.append("voteChangingAllowed");
+                        resultParams.append(voteChangingAllowed);
+                    }
+
+                    args << resultParams;
+                }
+                    break;
+                case VotingVote:
+                {
+                    QStringList resultParams;
+                    resultParams.append("net");
+                    resultParams.append(net);
+
+                    resultParams.append("walletName");
+                    resultParams.append(walletName);
+
+                    resultParams.append("hash");
+                    resultParams.append(hashTx);
+
+                    resultParams.append("optionIdx");
+                    resultParams.append(optionIdx);
+
+                    if(!certName.isEmpty())
+                    {
+                        resultParams.append("cert");
+                        resultParams.append(certName);
+                    }
+
+                    args << resultParams;
+                }
+                    break;
+                case VotingList:
+                    args << net;
+                    break;
+                case VotingDump:
+                    args << net << hashTx;
                     break;
 
                 default:

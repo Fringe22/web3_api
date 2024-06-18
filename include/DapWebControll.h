@@ -49,7 +49,11 @@ public:
         GetFee,
         GetListKeys,
         GetNetId,
-        GetServiceLimits
+        GetServiceLimits,
+        VotingCreate,
+        VotingVote,
+        VotingList,
+        VotingDump
     };
 
 public slots:

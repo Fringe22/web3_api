@@ -55,9 +55,13 @@ private:
                                                , {"StakeLockTake", "DapStakeLockTakeCommand"}
                                                , {"TxCreateJson", "DapCreateJsonTransactionCommand"}
                                                , {"GetNodeNetState", "DapGetNetworksStateCommand"}
-                                               , {"TxCreateJson", "DapCreateJsonTransactionCommand"}
                                                , {"NodeAdd", "DapAddNodeCommand"}
-                                               , {"GetServiceLimits", "DapGetServiceLimitsCommand"}};
+                                               , {"GetServiceLimits", "DapGetServiceLimitsCommand"}
+                                               , {"VotingCreate", "DapVoitingCreateCommand"}
+                                               , {"VotingVote", "DapVoitingVoteCommand"}
+                                               , {"VotingList", "DapVoitingListCommand"}
+                                               , {"VotingDump", "DapVoitingDumpCommand"}
+                                               };
 
     QSet<QString> m_listCommand = {"DapGetListNetworksCommand"
                                     , "DapGetListWalletsCommand"
@@ -83,7 +87,12 @@ private:
                                     , "DapCreateJsonTransactionCommand"
                                     , "DapGetNetworksStateCommand"
                                     , "DapAddNodeCommand"
-                                    , "DapGetServiceLimitsCommand"};
+                                    , "DapGetServiceLimitsCommand"
+                                    , "DapVoitingCreateCommand"
+                                    , "DapVoitingVoteCommand"
+                                    , "DapVoitingListCommand"
+                                    , "DapVoitingDumpCommand"
+                                    };
 
     const QString RESULT_KEY = "result";
     const QString WEB3_KEY = "web3";
