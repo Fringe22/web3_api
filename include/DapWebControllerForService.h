@@ -26,6 +26,8 @@ private slots:
 
 private:
     void sendSignalToService(const QString &commandName, const QVariant& args);
+
+    bool isValidValue(const QString& value, const int idUser);
 private:
     QList<DapRpcService*>* m_servicePool = nullptr;
 

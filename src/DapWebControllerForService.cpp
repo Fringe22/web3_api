@@ -248,10 +248,23 @@ void DapWebControllerForService::clientRequest(QString req, int idUser)
                     args << net;
                     break;
                 case CondTxCreate:
+                {
+                    if(!isValidValue(value, idUser))
+                    {
+                        return;
+                    }
                     args << net << tokenName << walletName << certName << value << unit << srv_uid;
+                }
                     break;
                 case SendTransaction:
+                {
+                    if(!isValidValue(value, idUser))
+                    {
+                        return;
+                    }
                     args << net << walletName << addr << tokenName << value;
+                }
+
                     break;
                 case GetLedgerTxHash:
                     args << net << hashTx;
@@ -301,7 +314,13 @@ void DapWebControllerForService::clientRequest(QString req, int idUser)
                     args << "9" << categoryCert;
                     break;                    
                 case StakeLockHold:
+                {
+                    if(!isValidValue(value, idUser))
+                    {
+                        return;
+                    }
                     args << net << walletName << timeStaking << tokenName << value << reinvest;
+                }
                     break;
                 case GetNodeIP:
                     args << net << addr << jsonArray;
@@ -354,4 +373,25 @@ void DapWebControllerForService::clientRequest(QString req, int idUser)
             qDebug() << "[Web3] Responce method: " + method + " errorMsg: " + object["errorMsg"].toString();
         }
     }
+}
+
+bool DapWebControllerForService::isValidValue(const QString& value, const int idUser)
+{
+    QString tmpVal = value.trimmed();
+    QRegularExpression regularValue = QRegularExpression(R"(^(.\d+)$)");
+    auto matchVal = regularValue.match(tmpVal);
+    if(matchVal.hasMatch())
+    {
+        return true;
+    }
+    QRegularExpression regularExpValue = QRegularExpression(R"([0-9\.]{2,74}e\+[0-9]{1,5})");
+    auto matchExp = regularExpValue.match(tmpVal);
+    if(matchExp.hasMatch())
+    {
+        return true;
+    }
+    QJsonDocument doc;
+    doc = _cmdController->processingResult("bad", "","Invalid value was entered.");
+    _tcpServer->sendResponce(doc.toJson(), idUser);
+    return false;
 }
