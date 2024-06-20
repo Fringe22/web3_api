@@ -232,6 +232,18 @@ void DapWebControllerForService::clientRequest(QString req, int idUser)
 
             optionIdx               = query.queryItemValue("optionIdx");
 
+            auto isEmptyParam = [&](const QString& value, const QString& nameValue) -> bool
+            {
+                if(value.isEmpty())
+                {
+                    QString message = QString("The required <%1> parameter is missing.").arg(nameValue);
+                    doc = _cmdController->processingResult("bad", "", message);
+                    _tcpServer->sendResponce(doc.toJson(), idUser);
+                    return false;
+                }
+                return true;
+            };
+
             if(!s_id.isEmpty() && (s_id.indexOf(id) != -1))
             {
                 QStringList args;
@@ -353,6 +365,11 @@ void DapWebControllerForService::clientRequest(QString req, int idUser)
                 case VotingCreate:
                 {
                     QStringList resultParams;
+                    if(!isEmptyParam(net, "net") || !isEmptyParam(walletName, "walletName")
+                        || !isEmptyParam(question, "question") || !isEmptyParam(voteOptions, "voteOptions"))
+                    {
+                        return;
+                    }
                     resultParams.append("net");
                     resultParams.append(net);
 
@@ -394,6 +411,11 @@ void DapWebControllerForService::clientRequest(QString req, int idUser)
                     break;
                 case VotingVote:
                 {
+                    if(!isEmptyParam(net, "net") || !isEmptyParam(walletName, "walletName")
+                        || !isEmptyParam(hashTx, "hashTx") || !isEmptyParam(optionIdx, "optionIdx"))
+                    {
+                        return;
+                    }
                     QStringList resultParams;
                     resultParams.append("net");
                     resultParams.append(net);
@@ -417,10 +439,23 @@ void DapWebControllerForService::clientRequest(QString req, int idUser)
                 }
                     break;
                 case VotingList:
+                {
+                    if(!isEmptyParam(net, "net"))
+                    {
+                        return;
+                    }
                     args << net;
+                }
+
                     break;
                 case VotingDump:
+                {
+                    if(!isEmptyParam(net, "net") || !isEmptyParam(hashTx, "hashTx"))
+                    {
+                        return;
+                    }
                     args << net << hashTx;
+                }
                     break;
 
                 default:
@@ -439,6 +474,7 @@ void DapWebControllerForService::clientRequest(QString req, int idUser)
             {
                 qWarning()<<"[Web3] Incorrect id";
                 doc = _cmdController->processingResult("bad", "Incorrect id");
+                _tcpServer->sendResponce(doc.toJson(), idUser);
             }
         }
     }
