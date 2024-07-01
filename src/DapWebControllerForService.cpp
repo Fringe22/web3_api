@@ -266,6 +266,7 @@ void DapWebControllerForService::clientRequest(QString req, int idUser)
                 case GetNetId:
                 case GetListKeys:
                 case NodeDump:
+                case NodeList:
                 case GetNodeNetState:
                     args << net;
                     break;

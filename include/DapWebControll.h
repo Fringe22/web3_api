@@ -45,6 +45,7 @@ public:
         NodeAdd,
         GetNodeIP,
         NodeDump,
+        NodeList,
         GetNodeNetState,
         GetFee,
         GetListKeys,

@@ -50,6 +50,7 @@ private:
                                                , {"StakeLockHold", "DapStakeLockHoldCommand"}
                                                , {"GetListKeys", "DapGetListKeysCommand"}
                                                , {"NodeDump", "DapNodeDumpCommand"}
+                                               , {"NodeList", "DapNodeListCommand"}
                                                , {"GetNodeIP", "DapGetNodeIPCommand"}
                                                , {"GetNodeStatus", "DapGetNodeStatus"}
                                                , {"StakeLockTake", "DapStakeLockTakeCommand"}
@@ -81,6 +82,7 @@ private:
                                     , "DapStakeLockHoldCommand"
                                     , "DapGetListKeysCommand"
                                     , "DapNodeDumpCommand"
+                                    , "DapNodeListCommand"
                                     , "DapGetNodeIPCommand"
                                     , "DapGetNodeStatus"
                                     , "DapStakeLockTakeCommand"
