@@ -4,8 +4,8 @@ HEADERS += $$PWD/include/DapWebControll.h \
     $$PWD/include/DapWebServerController.h
 
 SOURCES += $$PWD/src/DapWebControll.cpp \
-    $$PWD/src/DapWebControllerForService.cpp \
     $$PWD/src/DapCommandController.cpp \
+    $$PWD/src/DapWebControllerForService.cpp \
     $$PWD/src/DapWebServerController.cpp
 
 INCLUDEPATH += $$PWD/include
