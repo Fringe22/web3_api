@@ -244,7 +244,7 @@ void DapWebControllerForService::clientRequest(QString req, int idUser)
                 return true;
             };
 
-            if(!s_id.isEmpty() && (s_id.indexOf(id) != -1))
+            if((!s_id.isEmpty() && (s_id.indexOf(id) != -1)) || m_commandListWithoutId.contains(method))
             {
                 QStringList args;
                 switch (MetaEnum.keyToValue(method.toUtf8()))

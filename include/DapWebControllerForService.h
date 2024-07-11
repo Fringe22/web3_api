@@ -31,6 +31,8 @@ private:
 private:
     QList<DapRpcService*>* m_servicePool = nullptr;
 
+    QVector<QString> m_commandListWithoutId = {"GetVersions"};
+
     QMap<QString, QString> m_serviceSignals = {{"GetNetworks", "DapGetListNetworksCommand"}
                                                , {"GetWallets", "DapGetListWalletsCommand"}
                                                , {"GetVersions", "DapVersionController"}
