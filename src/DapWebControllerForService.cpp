@@ -189,7 +189,7 @@ void DapWebControllerForService::clientRequest(QString req, int idUser)
                 categoryCert, direction, price_min, price_max, expires, ext, region, continent,
                 chain, ip, jsonArray, port, units, pr_hash, cl_hash, question, voteOptions, expire, maxVotesCount,
                 delegatedKeyRequired, voteChangingAllowed, optionIdx,
-                queueId, addParam, type;
+                idQueue, addParam, type;
 
             id                      = query.queryItemValue("id");
 
@@ -233,7 +233,7 @@ void DapWebControllerForService::clientRequest(QString req, int idUser)
 
             optionIdx               = query.queryItemValue("optionIdx");
 
-            queueId                 = query.queryItemValue("queueId");
+            idQueue                 = query.queryItemValue("idQueue");
             addParam                = query.queryItemValue("addParam");
             type                    = query.queryItemValue("type");
 
@@ -472,8 +472,8 @@ void DapWebControllerForService::clientRequest(QString req, int idUser)
                     resultParams.append("wallet");
                     resultParams.append(walletName);
 
-                    resultParams.append("queueId");
-                    resultParams.append(queueId);
+                    resultParams.append("idQueue");
+                    resultParams.append(idQueue);
 
                     resultParams.append("addParam");
                     resultParams.append(addParam);
@@ -484,7 +484,22 @@ void DapWebControllerForService::clientRequest(QString req, int idUser)
                     resultParams.append(type);
                     args << resultParams;
                 }
-                break;
+                    break;
+                case GetQueueHash:
+                {
+                    QStringList resultParams;
+                    resultParams.append("network");
+                    resultParams.append(net);
+
+                    resultParams.append("wallet");
+                    resultParams.append(walletName);
+
+                    resultParams.append("idQueue");
+                    resultParams.append(idQueue);
+
+                    args << resultParams;
+                }
+                    break;
                 default:
                     qWarning()<<"Unknown request";
                     doc = _cmdController->processingResult("bad", "Unknown request: " + method);

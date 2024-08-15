@@ -55,7 +55,8 @@ public:
         VotingVote,
         VotingList,
         VotingDump,
-        RemoveItemQueue
+        RemoveItemQueue,
+        GetQueueHash
     };
 
 public slots:
