@@ -188,7 +188,8 @@ void DapWebControllerForService::clientRequest(QString req, int idUser)
                 certName, timeStaking, reinvest, stakeNoBaseFlag = "", srv_uid, unit,
                 categoryCert, direction, price_min, price_max, expires, ext, region, continent,
                 chain, ip, jsonArray, port, units, pr_hash, cl_hash, question, voteOptions, expire, maxVotesCount,
-                delegatedKeyRequired, voteChangingAllowed, optionIdx;
+                delegatedKeyRequired, voteChangingAllowed, optionIdx,
+                queueId, addParam, type;
 
             id                      = query.queryItemValue("id");
 
@@ -231,6 +232,10 @@ void DapWebControllerForService::clientRequest(QString req, int idUser)
             voteChangingAllowed     = query.queryItemValue("voteChangingAllowed");
 
             optionIdx               = query.queryItemValue("optionIdx");
+
+            queueId                 = query.queryItemValue("queueId");
+            addParam                = query.queryItemValue("addParam");
+            type                    = query.queryItemValue("type");
 
             auto isEmptyParam = [&](const QString& value, const QString& nameValue) -> bool
             {
@@ -458,7 +463,28 @@ void DapWebControllerForService::clientRequest(QString req, int idUser)
                     args << net << hashTx;
                 }
                     break;
+                case RemoveItemQueue:
+                {
+                    QStringList resultParams;
+                    resultParams.append("network");
+                    resultParams.append(net);
 
+                    resultParams.append("wallet");
+                    resultParams.append(walletName);
+
+                    resultParams.append("queueId");
+                    resultParams.append(queueId);
+
+                    resultParams.append("addParam");
+                    resultParams.append(addParam);
+
+
+                    // single | all
+                    resultParams.append("typeRemove");
+                    resultParams.append(type);
+                    args << resultParams;
+                }
+                break;
                 default:
                     qWarning()<<"Unknown request";
                     doc = _cmdController->processingResult("bad", "Unknown request: " + method);

@@ -64,6 +64,7 @@ private:
                                                , {"VotingVote", "DapVoitingVoteCommand"}
                                                , {"VotingList", "DapVoitingListCommand"}
                                                , {"VotingDump", "DapVoitingDumpCommand"}
+                                               , {"RemoveItemQueue", "DapRemoveTransactionsQueueCommand"}
                                                };
 
     QSet<QString> m_listCommand = {"DapGetListNetworksCommand"
@@ -96,6 +97,7 @@ private:
                                     , "DapVoitingVoteCommand"
                                     , "DapVoitingListCommand"
                                     , "DapVoitingDumpCommand"
+                                    , "DapRemoveTransactionsQueueCommand"
                                     };
 
     const QString RESULT_KEY = "result";
