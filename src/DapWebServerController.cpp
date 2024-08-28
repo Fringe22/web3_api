@@ -20,7 +20,7 @@ void DapWebServerController::startServer()
         s_timer_restart->stop();
         s_timer_restart->start(5000);
 
-        qWarning()<<"Unable start Web3 API server";
+        qWarning()<<"Unable start Web3 API server" << errorString();
     }
     else{
         connect(this, &QTcpServer::newConnection,
