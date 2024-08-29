@@ -66,7 +66,7 @@ void DapWebControllerForService::sendSignalToService(const QString& commandName,
     }
 }
 
-void DapWebControllerForService::setCommandList(QList<DapRpcService*>* commanList)
+void DapWebControllerForService::setCommandList(QMap<QString, DapRpcService*>* commanList)
 {
     m_servicePool = commanList;
 
@@ -74,13 +74,11 @@ void DapWebControllerForService::setCommandList(QList<DapRpcService*>* commanLis
     {
         qWarning() << "[Web3] An error occurred while initializing the service";
     }
-    for(auto& service: *m_servicePool)
+
+    for(auto& service: m_listCommand)
     {
-        if(!m_listCommand.contains(service->getName()))
-        {
-            continue;
-        }
-        DapAbstractCommand* command = dynamic_cast<DapAbstractCommand*>(service);
+        Q_ASSERT_X(m_servicePool->contains(service),QString("[Web3] Service %1 not found").arg(service).toStdString().c_str(),"");
+        DapAbstractCommand* command = dynamic_cast<DapAbstractCommand*>((*m_servicePool)[service]);
         connect(command, &DapAbstractCommand::dataGetedSignal, this, &DapWebControllerForService::respondFromServise);
     }
 }
