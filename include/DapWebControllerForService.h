@@ -15,7 +15,7 @@ class DapWebControllerForService : public DapWebControll
 
 public:
     explicit DapWebControllerForService(QObject *parent = nullptr);
-    void setCommandList(QList<DapRpcService *> *commanList);
+    void setCommandList(QMap<QString, DapRpcService *> *commanList);
     void initConnectToServise(const QList<DapRpcService*>* services);
 
 protected slots:
@@ -29,7 +29,7 @@ private:
 
     bool isValidValue(const QString& value, const int idUser);
 private:
-    QList<DapRpcService*>* m_servicePool = nullptr;
+    QMap<QString, DapRpcService*>* m_servicePool = nullptr;
 
     QVector<QString> m_commandListWithoutId = {"GetVersions"};
 
