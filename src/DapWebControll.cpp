@@ -174,18 +174,24 @@ void DapWebControll::rcvFrontendConnectStatus(bool status)
 
 void DapWebControll::rcvNodeStatus(QVariant nodeStatus)
 {
-    QVariantMap map = nodeStatus.toMap();
-    for(auto it=map.begin(); it!=map.end(); it++)
-    {
-        if(it.key()=="connect_state")
-        {
-            if(it.value().toString() == QAbstractSocket::SocketState::ConnectedState)
-                s_nodeStatus = "Online";
-            else if(it.value().toString() == QAbstractSocket::SocketState::ConnectingState)
-                s_nodeStatus = "Connecting";
-            else
-                s_nodeStatus = "Offline";
+    QString status;
+    QJsonDocument jsonDoc = QJsonDocument::fromJson(nodeStatus.toByteArray());
+
+    if (jsonDoc.isArray()) {
+        QJsonArray jsonArray = jsonDoc.array();
+        if (!jsonArray.isEmpty()) {
+            QJsonValue jsonValue = jsonArray.first();
+            if (jsonValue.isString()) {
+               status = jsonValue.toString();
+            }
         }
     }
+    if(status == QAbstractSocket::SocketState::ConnectedState)
+        s_nodeStatus = "Online";
+    else if(status == QAbstractSocket::SocketState::ConnectingState)
+        s_nodeStatus = "Connecting";
+    else
+        s_nodeStatus = "Offline";
+
     _cmdController->s_nodeStatus = s_nodeStatus;
 }
