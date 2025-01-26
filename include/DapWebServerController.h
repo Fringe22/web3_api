@@ -13,6 +13,7 @@ class DapWebServerController : public QTcpServer
     Q_OBJECT
 public:
     explicit DapWebServerController(QTcpServer *parent = nullptr);
+    ~DapWebServerController();
     void sendResponce(QByteArray resp, int clientIndex);
     void ignoreIt(int clientIndex);
     bool isContainsId(int id){return s_tcpSocketList.contains(id);};

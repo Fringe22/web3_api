@@ -30,6 +30,12 @@ DapWebControll::DapWebControll(QObject *parent)
 //    qDebug()<<"";
 }
 
+DapWebControll::~DapWebControll()
+{
+    delete _cmdController;
+    delete _tcpServer;
+}
+
 QString DapWebControll::getRandomString()
 {
    QString possibleCharacters("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789");

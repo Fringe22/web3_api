@@ -13,6 +13,11 @@ DapWebServerController::DapWebServerController(QTcpServer *parent)
     startServer();
 }
 
+DapWebServerController::~DapWebServerController()
+{
+    this->close();
+}
+
 void DapWebServerController::startServer()
 {
     if( !listen(QHostAddress::Any, port) )
