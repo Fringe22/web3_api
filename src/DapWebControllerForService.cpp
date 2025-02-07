@@ -500,6 +500,11 @@ void DapWebControllerForService::clientRequest(QString req, int idUser)
                     args << resultParams;
                 }
                     break;
+                case DexOrderPurchase:
+                {
+                    args << hashTx << net << walletName << value;
+                }
+                    break;
                 default:
                     qWarning()<<"Unknown request";
                     doc = _cmdController->processingResult("bad", "Unknown request: " + method);
