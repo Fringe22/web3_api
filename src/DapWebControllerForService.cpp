@@ -61,12 +61,11 @@ void DapWebControllerForService::sendSignalToService(const QString& commandName,
         {
             continue;
         }
-        DapAbstractCommand* command = dynamic_cast<DapAbstractCommand*>(service);
-        emit command->toDataSignal(args);
+        emit service->toDataSignal(args);
     }
 }
 
-void DapWebControllerForService::setCommandList(QMap<QString, DapRpcService*>* commanList)
+void DapWebControllerForService::setCommandList(QMap<QString, DapAbstractCommand*>* commanList)
 {
     m_servicePool = commanList;
 
@@ -78,7 +77,7 @@ void DapWebControllerForService::setCommandList(QMap<QString, DapRpcService*>* c
     for(auto& service: m_listCommand)
     {
         Q_ASSERT_X(m_servicePool->contains(service),QString("[Web3] Service %1 not found").arg(service).toStdString().c_str(),"");
-        DapAbstractCommand* command = dynamic_cast<DapAbstractCommand*>((*m_servicePool)[service]);
+        DapAbstractCommand* command = (*m_servicePool)[service];
         connect(command, &DapAbstractCommand::dataGetedSignal, this, &DapWebControllerForService::respondFromServise);
     }
 }

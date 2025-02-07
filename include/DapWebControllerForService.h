@@ -1,6 +1,7 @@
 #pragma once
 
 #include "DapWebControll.h"
+#include "handlers/DapAbstractCommand.h"
 #ifdef Q_OS_ANDROID
 #include "DapRpcTCPServer.h"
 typedef class DapRpcTCPServer DapUiService;
@@ -15,7 +16,7 @@ class DapWebControllerForService : public DapWebControll
 
 public:
     explicit DapWebControllerForService(QObject *parent = nullptr);
-    void setCommandList(QMap<QString, DapRpcService *> *commanList);
+    void setCommandList(QMap<QString, DapAbstractCommand *> *commanList);
     void initConnectToServise(const QList<DapRpcService*>* services);
 
 protected slots:
@@ -29,7 +30,7 @@ private:
 
     bool isValidValue(const QString& value, const int idUser);
 private:
-    QMap<QString, DapRpcService*>* m_servicePool = nullptr;
+    QMap<QString, DapAbstractCommand*>* m_servicePool = nullptr;
 
     QVector<QString> m_commandListWithoutId = {"GetVersions"};
 
