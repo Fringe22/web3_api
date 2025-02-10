@@ -189,7 +189,7 @@ void DapWebControllerForService::clientRequest(QString req, int idUser)
                 categoryCert, direction, price_min, price_max, expires, ext, region, continent,
                 chain, ip, jsonArray, port, units, pr_hash, cl_hash, question, voteOptions, expire, maxVotesCount,
                 delegatedKeyRequired, voteChangingAllowed, optionIdx,
-                idQueue, addParam, type;
+                idQueue, addParam, type, tokenFrom, tokenTo;
 
             id                      = query.queryItemValue("id");
 
@@ -236,6 +236,9 @@ void DapWebControllerForService::clientRequest(QString req, int idUser)
             idQueue                 = query.queryItemValue("idQueue");
             addParam                = query.queryItemValue("addParam");
             type                    = query.queryItemValue("type");
+
+            tokenFrom               = query.queryItemValue("tokenFrom");
+            tokenTo                 = query.queryItemValue("tokenTo");
 
             auto isEmptyParam = [&](const QString& value, const QString& nameValue) -> bool
             {
@@ -505,6 +508,13 @@ void DapWebControllerForService::clientRequest(QString req, int idUser)
                     args << hashTx << net << walletName << value;
                 }
                     break;
+                case GetDexOrderList:
+                case GetDexPairs:
+                case GetDexPairRate:
+                {
+                    args << net << tokenFrom << tokenTo;
+                }
+                break;
                 default:
                     qWarning()<<"Unknown request";
                     doc = _cmdController->processingResult("bad", "Unknown request: " + method);
