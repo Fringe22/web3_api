@@ -20,7 +20,7 @@ class DapWebControll : public QObject
 
 public:
     explicit DapWebControll(QObject *parent = nullptr);
-
+    ~DapWebControll();
     enum Commands{
         Connect,
         GetNetworks,

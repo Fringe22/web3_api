@@ -61,12 +61,11 @@ void DapWebControllerForService::sendSignalToService(const QString& commandName,
         {
             continue;
         }
-        DapAbstractCommand* command = dynamic_cast<DapAbstractCommand*>(service);
-        emit command->toDataSignal(args);
+        emit service->toDataSignal(args);
     }
 }
 
-void DapWebControllerForService::setCommandList(QMap<QString, DapRpcService*>* commanList)
+void DapWebControllerForService::setCommandList(QMap<QString, DapAbstractCommand*>* commanList)
 {
     m_servicePool = commanList;
 
@@ -74,10 +73,11 @@ void DapWebControllerForService::setCommandList(QMap<QString, DapRpcService*>* c
     {
         qWarning() << "[Web3] An error occurred while initializing the service";
     }
+
     for(auto& service: m_listCommand)
     {
         Q_ASSERT_X(m_servicePool->contains(service),QString("[Web3] Service %1 not found").arg(service).toStdString().c_str(),"");
-        DapAbstractCommand* command = dynamic_cast<DapAbstractCommand*>((*m_servicePool)[service]);
+        DapAbstractCommand* command = (*m_servicePool)[service];
         connect(command, &DapAbstractCommand::dataGetedSignal, this, &DapWebControllerForService::respondFromServise);
     }
 }
@@ -511,7 +511,7 @@ void DapWebControllerForService::clientRequest(QString req, int idUser)
                 {
                     args << net << tokenFrom << tokenTo;
                 }
-                break;
+                    break;
                 default:
                     qWarning()<<"Unknown request";
                     doc = _cmdController->processingResult("bad", "Unknown request: " + method);
