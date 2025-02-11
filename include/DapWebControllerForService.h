@@ -66,6 +66,10 @@ private:
                                                , {"VotingDump", "DapVoitingDumpCommand"}
                                                , {"RemoveItemQueue", "DapRemoveTransactionsQueueCommand"}
                                                , {"GetQueueHash", "DapTransactionsInfoQueueCommand"}
+                                               , {"DexOrderPurchase", "DapXchangeOrderPurchase"}
+                                               , {"GetDexOrderList", "DapGetXchangeOrdersList"}
+                                               , {"GetDexPairs", "DapGetXchangeTokenPair"}
+                                               , {"GetDexPairRate", "DapGetXchangeTokenPriceAverage"}
                                                };
 
     QSet<QString> m_listCommand = {"DapGetListNetworksCommand"
@@ -100,6 +104,10 @@ private:
                                     , "DapVoitingDumpCommand"
                                     , "DapRemoveTransactionsQueueCommand"
                                     , "DapTransactionsInfoQueueCommand"
+                                    , "DapXchangeOrderPurchase"
+                                    , "DapGetXchangeOrdersList"
+                                    , "DapGetXchangeTokenPair"
+                                    , "DapGetXchangeTokenPriceAverage"
                                     };
 
     const QString RESULT_KEY = "result";

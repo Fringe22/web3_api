@@ -56,7 +56,11 @@ public:
         VotingList,
         VotingDump,
         RemoveItemQueue,
-        GetQueueHash
+        GetQueueHash,
+        DexOrderPurchase,
+        GetDexOrderList,
+        GetDexPairs,
+        GetDexPairRate
     };
 
 public slots:
