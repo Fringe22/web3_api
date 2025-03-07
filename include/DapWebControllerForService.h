@@ -70,6 +70,8 @@ private:
                                                , {"GetDexOrderList", "DapGetXchangeOrdersList"}
                                                , {"GetDexPairs", "DapGetXchangeTokenPair"}
                                                , {"GetDexPairRate", "DapGetXchangeTokenPriceAverage"}
+                                               , {"CreateOrderStaker", "DapOrderCreateStakerCommand"}
+                                               , {"CreateOrderValidator", "DapCreateOrderValidatorCommand"}
                                                };
 
     QSet<QString> m_listCommand = {"DapGetListNetworksCommand"
@@ -108,6 +110,8 @@ private:
                                     , "DapGetXchangeOrdersList"
                                     , "DapGetXchangeTokenPair"
                                     , "DapGetXchangeTokenPriceAverage"
+                                    , "DapOrderCreateStakerCommand"
+                                    , "DapCreateOrderValidatorCommand"
                                     };
 
     const QString RESULT_KEY = "result";
