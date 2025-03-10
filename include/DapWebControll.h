@@ -60,7 +60,9 @@ public:
         DexOrderPurchase,
         GetDexOrderList,
         GetDexPairs,
-        GetDexPairRate
+        GetDexPairRate,
+        CreateOrderStaker,
+        CreateOrderValidator
     };
 
 public slots:

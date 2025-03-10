@@ -21,9 +21,20 @@ void DapWebControllerForService::respondFromServise(const QVariant& result)
     QJsonDocument doc;
     if(replyObj.contains(ERROR_KEY))
     {
-        QString message = replyObj[ERROR_KEY].toString();
-        qDebug() << "[Web3] The response came with an error id: " << strId << " message: " << message;
-        doc = _cmdController->processingResult("bad", message);
+        auto error = replyObj[ERROR_KEY];
+        qDebug() << "[Web3] The response came with an error id: " << strId;
+        if(error.isString())
+        {
+            QString message = error.toString();
+            qDebug() << "[Web3] message: " << message;
+            doc = _cmdController->processingResult("bad", message);
+        }
+        else
+        {
+            auto errorObject = error.toObject();
+            qDebug() << "[Web3] message: " << errorObject;
+            doc = _cmdController->processingResult("bad", "", errorObject);
+        }
     }
     else if(replyObj[RESULT_KEY].isArray())
     {
@@ -186,7 +197,7 @@ void DapWebControllerForService::clientRequest(QString req, int idUser)
                 categoryCert, direction, price_min, price_max, expires, ext, region, continent,
                 chain, ip, jsonArray, port, units, pr_hash, cl_hash, question, voteOptions, expire, maxVotesCount,
                 delegatedKeyRequired, voteChangingAllowed, optionIdx,
-                idQueue, addParam, type, tokenFrom, tokenTo;
+                idQueue, addParam, type, tokenFrom, tokenTo, valueMin, valueMax, tax;
 
             id                      = query.queryItemValue("id");
 
@@ -236,6 +247,10 @@ void DapWebControllerForService::clientRequest(QString req, int idUser)
 
             tokenFrom               = query.queryItemValue("tokenFrom");
             tokenTo                 = query.queryItemValue("tokenTo");
+
+            valueMin                  = query.queryItemValue("valueMin");
+            valueMax                  = query.queryItemValue("valueMax");
+            tax                     = query.queryItemValue("tax");
 
             auto isEmptyParam = [&](const QString& value, const QString& nameValue) -> bool
             {
@@ -511,7 +526,21 @@ void DapWebControllerForService::clientRequest(QString req, int idUser)
                 {
                     args << net << tokenFrom << tokenTo;
                 }
-                    break;
+                break;
+                case CreateOrderValidator:
+                {
+                    args << net << valueMin << valueMax << tax << certName;
+                }
+                break;
+                case CreateOrderStaker:
+                {
+                    args << net << walletName << value << tax;
+                    if(!addr.isEmpty())
+                    {
+                        args << addr;
+                    }
+                }
+                break;
                 default:
                     qWarning()<<"Unknown request";
                     doc = _cmdController->processingResult("bad", "Unknown request: " + method);
