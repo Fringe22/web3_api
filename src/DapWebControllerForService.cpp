@@ -1,11 +1,11 @@
 #include "DapWebControllerForService.h"
 #include "handlers/DapAbstractCommand.h"
 #include <QMetaEnum>
+#include <DapDashboardPathDefines.h>
 
 DapWebControllerForService::DapWebControllerForService(QObject *parent)
     : DapWebControll{parent}
 {
-
 }
 
 void DapWebControllerForService::respondFromServise(const QVariant& result)
@@ -248,8 +248,8 @@ void DapWebControllerForService::clientRequest(QString req, int idUser)
             tokenFrom               = query.queryItemValue("tokenFrom");
             tokenTo                 = query.queryItemValue("tokenTo");
 
-            valueMin                  = query.queryItemValue("valueMin");
-            valueMax                  = query.queryItemValue("valueMax");
+            valueMin                = query.queryItemValue("valueMin");
+            valueMax                = query.queryItemValue("valueMax");
             tax                     = query.queryItemValue("tax");
 
             auto isEmptyParam = [&](const QString& value, const QString& nameValue) -> bool
@@ -266,11 +266,17 @@ void DapWebControllerForService::clientRequest(QString req, int idUser)
 
             if((!s_id.isEmpty() && (s_id.indexOf(id) != -1)) || m_commandListWithoutId.contains(method))
             {
+                int mode = DapNodeMode::getNodeMode();
                 QStringList args;
-                switch (MetaEnum.keyToValue(method.toUtf8()))
+                int methodInt = MetaEnum.keyToValue(method.toUtf8());
+                switch (methodInt)
                 {
-                case GetNetworks:
                 case GetWallets:
+                {
+                    args << Dap::DashboardDefines::DashboardStorage::WALLET_PATH << Dap::DashboardDefines::DashboardStorage::WALLET_NODE_PATH;
+                }
+                break;
+                case GetNetworks:
                 case GetVersions:
                     break;
                 case GetMempoolList:
@@ -292,6 +298,11 @@ void DapWebControllerForService::clientRequest(QString req, int idUser)
                     break;
                 case CondTxCreate:
                 {
+                    if(mode)
+                    {
+                        isNotSupported(method, QString::number(idUser));
+                        return;
+                    }
                     if(!isValidValue(value, idUser))
                     {
                         return;
@@ -301,6 +312,11 @@ void DapWebControllerForService::clientRequest(QString req, int idUser)
                     break;
                 case SendTransaction:
                 {
+                    if(mode)
+                    {
+                        isNotSupported(method, QString::number(idUser));
+                        return;
+                    }
                     if(!isValidValue(value, idUser))
                     {
                         return;
@@ -313,10 +329,20 @@ void DapWebControllerForService::clientRequest(QString req, int idUser)
                     args << net << hashTx;
                     break;
                 case CreateCertificate:
+                    if(mode)
+                    {
+                        isNotSupported(method, QString::number(idUser));
+                        return;
+                    }
                     args << "2" << certName << certType << categoryCert;
                     break;
                 case CreateOrder:
                 {
+                    if(mode)
+                    {
+                        isNotSupported(method, QString::number(idUser));
+                        return;
+                    }
                     QStringList resultParams = {
                         "network", net,
                         "direction", direction,
@@ -354,10 +380,23 @@ void DapWebControllerForService::clientRequest(QString req, int idUser)
                 }
                     break;
                 case GetCertificates:
+                {
+                    if(mode)
+                    {
+                        isNotSupported(method, QString::number(idUser));
+                        return;
+                    }
+
                     args << "9" << categoryCert;
-                    break;                    
+                    break;
+                }
                 case StakeLockHold:
                 {
+                    if(mode)
+                    {
+                        isNotSupported(method, QString::number(idUser));
+                        return;
+                    }
                     if(!isValidValue(value, idUser))
                     {
                         return;
@@ -372,19 +411,53 @@ void DapWebControllerForService::clientRequest(QString req, int idUser)
                     args << s_nodeStatus;
                     break;
                 case StakeLockTake:
+                {
+                    if(mode)
+                    {
+                        isNotSupported(method, QString::number(idUser));
+                        return;
+                    }
+
                     args << net << walletName << hashTx;
                     break;
+                }
                 case TxCreateJson:
+                {
+                    if(mode)
+                    {
+                        isNotSupported(method, QString::number(idUser));
+                        return;
+                    }
                     args << list;
                     break;
+                }
                 case NodeAdd:
+                {
+                    if(mode)
+                    {
+                        isNotSupported(method, QString::number(idUser));
+                        return;
+                    }
                     args << net << addr << ip << port;
                     break;
+                }
                 case GetServiceLimits:
+                {
+                    if(mode)
+                    {
+                        isNotSupported(method, QString::number(idUser));
+                        return;
+                    }
                     args << net << srv_uid << pr_hash << cl_hash;
                     break;
+                }
                 case VotingCreate:
                 {
+                    if(mode)
+                    {
+                        isNotSupported(method, QString::number(idUser));
+                        return;
+                    }
                     QStringList resultParams;
                     if(!isEmptyParam(net, "net") || !isEmptyParam(walletName, "walletName")
                         || !isEmptyParam(question, "question") || !isEmptyParam(voteOptions, "voteOptions"))
@@ -432,6 +505,11 @@ void DapWebControllerForService::clientRequest(QString req, int idUser)
                     break;
                 case VotingVote:
                 {
+                    if(mode)
+                    {
+                        isNotSupported(method, QString::number(idUser));
+                        return;
+                    }
                     if(!isEmptyParam(net, "net") || !isEmptyParam(walletName, "walletName")
                         || !isEmptyParam(hashTx, "hashTx") || !isEmptyParam(optionIdx, "optionIdx"))
                     {
@@ -480,6 +558,11 @@ void DapWebControllerForService::clientRequest(QString req, int idUser)
                     break;
                 case RemoveItemQueue:
                 {
+                    if(mode)
+                    {
+                        isNotSupported(method, QString::number(idUser));
+                        return;
+                    }
                     QStringList resultParams;
                     resultParams.append("network");
                     resultParams.append(net);
@@ -517,6 +600,11 @@ void DapWebControllerForService::clientRequest(QString req, int idUser)
                     break;
                 case DexOrderPurchase:
                 {
+                    if(mode)
+                    {
+                        isNotSupported(method, QString::number(idUser));
+                        return;
+                    }
                     args << hashTx << net << walletName << value;
                 }
                     break;
@@ -529,11 +617,21 @@ void DapWebControllerForService::clientRequest(QString req, int idUser)
                 break;
                 case CreateOrderValidator:
                 {
+                    if(mode)
+                    {
+                        isNotSupported(method, QString::number(idUser));
+                        return;
+                    }
                     args << net << valueMin << valueMax << tax << certName;
                 }
                 break;
                 case CreateOrderStaker:
                 {
+                    if(mode)
+                    {
+                        isNotSupported(method, QString::number(idUser));
+                        return;
+                    }
                     args << net << walletName << value << tax;
                     if(!addr.isEmpty())
                     {
@@ -595,4 +693,14 @@ bool DapWebControllerForService::isValidValue(const QString& value, const int id
     doc = _cmdController->processingResult("bad", "","Invalid value was entered.");
     _tcpServer->sendResponce(doc.toJson(), idUser);
     return false;
+}
+
+void DapWebControllerForService::isNotSupported(QString method, QString id)
+{
+    QJsonObject obj;
+    obj.insert(WEB3_KEY, id);
+    obj.insert(ERROR_KEY, QString("Command: '" + method + "' is not supported. "));
+
+    QJsonDocument doc(obj);
+    respondFromServise(doc.toJson());
 }

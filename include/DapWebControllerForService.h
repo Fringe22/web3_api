@@ -2,7 +2,7 @@
 
 #include "DapWebControll.h"
 #include "handlers/DapAbstractCommand.h"
-
+#include "node_globals/NodeGlobals.h"
 
 class DapWebControllerForService : public DapWebControll
 {
@@ -22,6 +22,8 @@ private:
     void sendSignalToService(const QString &commandName, const QVariant& args);
 
     bool isValidValue(const QString& value, const int idUser);
+
+    void isNotSupported(QString method, QString id);
 private:
     QMap<QString, DapAbstractCommand*>* m_servicePool = nullptr;
 
