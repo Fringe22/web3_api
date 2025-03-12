@@ -267,6 +267,7 @@ void DapWebControllerForService::clientRequest(QString req, int idUser)
             if((!s_id.isEmpty() && (s_id.indexOf(id) != -1)) || m_commandListWithoutId.contains(method))
             {
                 int mode = DapNodeMode::getNodeMode();
+                QString nodeMode = (DapNodeMode::NodeMode)DapNodeMode::getNodeMode() == DapNodeMode::LOCAL ? Dap::NodeMode::LOCAL_MODE : Dap::NodeMode::REMOTE_MODE;
                 QStringList args;
                 int methodInt = MetaEnum.keyToValue(method.toUtf8());
                 switch (methodInt)
@@ -644,6 +645,7 @@ void DapWebControllerForService::clientRequest(QString req, int idUser)
                     doc = _cmdController->processingResult("bad", "Unknown request: " + method);
                     break;
                 }
+                args << Dap::CommandParamKeys::NODE_MODE_KEY << nodeMode;
                 args << WEB3_KEY << QString::number(idUser);
 
                 qDebug() << "[Web3] Responce method: " + method + " id: " + QString::number(idUser);
