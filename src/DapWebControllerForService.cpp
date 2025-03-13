@@ -287,7 +287,8 @@ void DapWebControllerForService::clientRequest(QString req, int idUser)
                     args << net << addr;
                     break;
                 case GetDataWallet:
-                    args << walletName;
+                    args << walletName 
+                    << Dap::DashboardDefines::DashboardStorage::WALLET_PATH << Dap::DashboardDefines::DashboardStorage::WALLET_NODE_PATH;
                     break;
                 case GetFee:
                 case GetNetId:
