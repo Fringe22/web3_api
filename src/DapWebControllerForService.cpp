@@ -1,7 +1,8 @@
 #include "DapWebControllerForService.h"
 #include "handlers/DapAbstractCommand.h"
 #include <QMetaEnum>
-#include <DapDashboardPathDefines.h>
+#include "DapDashboardPathDefines.h"
+#include "QtConcurrent/QtConcurrent"
 
 DapWebControllerForService::DapWebControllerForService(QObject *parent)
     : DapWebControll{parent}
@@ -66,14 +67,19 @@ void DapWebControllerForService::sendSignalToService(const QString& commandName,
     {
         return;
     }
-    for(auto& service: *m_servicePool)
-    {
-        if(m_serviceSignals[commandName] != service->getName())
+
+    QtConcurrent::run([this, commandName, args]{
+
+        for(auto& service: *m_servicePool)
         {
-            continue;
+            if(m_serviceSignals[commandName] != service->getName())
+            {
+                continue;
+            }
+
+            service->replyToClient(args);
         }
-        emit service->toDataSignal(args);
-    }
+    });
 }
 
 void DapWebControllerForService::setCommandList(QMap<QString, DapAbstractCommand*>* commanList)
