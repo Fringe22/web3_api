@@ -610,9 +610,22 @@ void DapWebControllerForService::clientRequest(QString req, int idUser)
                 }
                     break;
                 case GetDexOrderList:
+                {
+                    isNotSupported(method, QString::number(idUser));
+                    return;
+                }
+                    break;
                 case GetDexPairs:
+                {
+                    isNotSupported(method, QString::number(idUser));
+                    return;
+                }
+                    break;
                 case GetDexPairRate:
                 {
+                    isNotSupported(method, QString::number(idUser));
+                    return;
+
                     args << net << tokenFrom << tokenTo;
                 }
                 break;
