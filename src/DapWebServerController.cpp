@@ -92,17 +92,24 @@ void DapWebServerController::onReadyRead()
 void DapWebServerController::sendResponce(QByteArray resp, int clientIndex)
 {
     QTcpSocket *_socket = s_tcpSocketList[clientIndex];
-    QTextStream answer(_socket);
-    answer.setAutoDetectUnicode(true);
-    answer
-      <<"HTTP/1.1 200 OK\r\n"
-      <<"Content-Type: application/json; charset=\"UTF-8\"\r\n"
-      <<"Access-Control-Allow-Origin: *\r\n"
-      <<"\r\n"
-      <<resp;
-    _socket->flush();
-    _socket->close();
-    s_tcpSocketList.remove(_socket->socketDescriptor());
+    if(_socket)
+    {
+        QTextStream answer(_socket);
+        answer.setAutoDetectUnicode(true);
+        answer
+          <<"HTTP/1.1 200 OK\r\n"
+          <<"Content-Type: application/json; charset=\"UTF-8\"\r\n"
+          <<"Access-Control-Allow-Origin: *\r\n"
+          <<"\r\n"
+          <<resp;
+        _socket->flush();
+        _socket->close();
+        s_tcpSocketList.remove(_socket->socketDescriptor());
+    }
+    else
+    {
+        qWarning() << "Socket not found for client index:" << clientIndex;
+    }
 }
 
 void DapWebServerController::ignoreIt(int clientIndex)
