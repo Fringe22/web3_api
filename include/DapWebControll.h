@@ -71,6 +71,7 @@ public slots:
 
     void rcvFrontendConnectStatus(bool status);
     void rcvNodeStatus(QVariant);
+    void onWeb3ServerStartFailed();
 
 protected slots:
     virtual void clientRequest(QString req, int clientIndex);
@@ -96,6 +97,7 @@ protected:
 
 signals:
     void signalConnectRequest(QString site, int index);
+    void web3ServerStartFailed();
 
 };
 

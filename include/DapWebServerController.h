@@ -7,6 +7,7 @@
 #include <QTextCodec>
 #include <QUrl>
 #include <QTimer>
+#include <QMap>
 
 class DapWebServerController : public QTcpServer
 {
@@ -17,12 +18,15 @@ public:
     void ignoreIt(int clientIndex);
     bool isContainsId(int id){return s_tcpSocketList.contains(id);};
     bool isLoopback(int clientIndex);
+    void stopServer();
 
 signals:
     void rcvClientRequest(QString req, int clientIndex);
+    void web3ServerStartFailed();
+public slots:
+    void startServer();
 
 private slots:
-    void startServer();
     void onNewConnection();
     void onReadyRead();
 

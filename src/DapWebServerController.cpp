@@ -9,8 +9,6 @@ DapWebServerController::DapWebServerController(QTcpServer *parent)
     connect(s_timer_restart, &QTimer::timeout,
             this, &DapWebServerController::startServer,
             Qt::QueuedConnection);
-
-    startServer();
 }
 
 void DapWebServerController::startServer()
@@ -21,8 +19,10 @@ void DapWebServerController::startServer()
         s_timer_restart->start(5000);
 
         qWarning()<<"Unable start Web3 API server" << errorString();
+        emit web3ServerStartFailed();
     }
     else{
+        s_timer_restart->stop();
         connect(this, &QTcpServer::newConnection,
                 this, &DapWebServerController::onNewConnection,
                 Qt::QueuedConnection);
@@ -30,6 +30,15 @@ void DapWebServerController::startServer()
         serverStatus = true;
         qInfo()<<"Web3 API server is started";
     }
+}
+
+void DapWebServerController::stopServer()
+{
+    close();
+    serverStatus = false;
+    disconnect(this, &QTcpServer::newConnection, this, &DapWebServerController::onNewConnection);
+    s_tcpSocketList.clear();
+    qInfo()<<"Web3 API server is stopped";
 }
 
 void DapWebServerController::onNewConnection()

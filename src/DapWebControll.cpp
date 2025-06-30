@@ -12,6 +12,7 @@ DapWebControll::DapWebControll(QObject *parent)
 
     _tcpServer = new DapWebServerController();
     connect(_tcpServer, &DapWebServerController::rcvClientRequest, this, &DapWebControll::clientRequest);
+    connect(_tcpServer, &DapWebServerController::web3ServerStartFailed, this, &DapWebControll::onWeb3ServerStartFailed);
 
 //    QJsonArray arr;
 //    arr.append("C236::9C05::3396::36EA");
@@ -169,7 +170,16 @@ bool DapWebControll::isBlocked(QString site)
 void DapWebControll::rcvFrontendConnectStatus(bool status)
 {
     s_connectFrontendStatus = status;
-    if(!status) s_id.clear();
+
+    if(status)
+    {
+        _tcpServer->startServer();
+    }
+    else
+    {
+        s_id.clear();
+        _tcpServer->stopServer();
+    }
 }
 
 void DapWebControll::rcvNodeStatus(QVariant nodeStatus)
@@ -188,4 +198,10 @@ void DapWebControll::rcvNodeStatus(QVariant nodeStatus)
         }
     }
     _cmdController->s_nodeStatus = s_nodeStatus;
+}
+
+void DapWebControll::onWeb3ServerStartFailed()
+{
+    qWarning() << "Web3 Server Start Failed";
+    emit web3ServerStartFailed();
 }
